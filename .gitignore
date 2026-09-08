@@ -1,0 +1,12 @@
+# .gitignore
+# Ignore sensitive config files
+RMS.Web/secrets.config
+RMS.Web/connections.config
+
+# Ignore other standard VS and .NET folders
+bin/
+obj/
+.vs/
+*.user
+*.suo
+packages/
