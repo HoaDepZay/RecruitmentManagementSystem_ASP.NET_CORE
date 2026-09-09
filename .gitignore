@@ -2,7 +2,7 @@
 # Ignore sensitive config files
 RMS.Web/secrets.config
 RMS.Web/connections.config
-
+Desgin
 # Ignore other standard VS and .NET folders
 bin/
 obj/
