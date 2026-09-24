@@ -1,0 +1,79 @@
+﻿<!DOCTYPE html>
+<html class="h-full" lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <title>@ViewBag.Title - NexusTalent ATS</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect" />
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#00236f',
+                        secondary: '#006c49',
+                        'surface-canvas': '#F8FAFC',
+                        'surface-card': '#FFFFFF',
+                        'surface-subtle': '#F1F5F9',
+                        'text-primary': '#0F172A',
+                        'text-secondary': '#475569',
+                        'text-muted': '#94A3B8',
+                        'border-subtle': '#E2E8F0',
+                        'status-published-bg': '#D1FAE5',
+                        'status-published-text': '#065F46',
+                        'status-pending-bg': '#FEF3C7',
+                        'status-pending-text': '#B45309',
+                        'error': '#ba1a1a',
+                        'error-container': '#ffdad6',
+                        'surface-container-high': '#dce9ff',
+                        'primary-container': '#1e3a8a',
+                        'on-primary': '#ffffff',
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-surface-canvas text-text-primary antialiased min-h-screen flex flex-col font-sans">
+    <header class="fixed top-0 left-0 right-0 z-50 bg-surface-card/95 backdrop-blur-md shadow-sm">
+        <div class="h-20 max-w-[1200px] mx-auto px-4 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <a class="flex items-center gap-2 group" href="/">
+                    <span class="text-2xl font-bold text-primary tracking-tight">Nexus<span class="text-secondary">Talent</span></span>
+                </a>
+            </div>
+            <nav class="hidden lg:flex items-center gap-8 font-semibold text-text-secondary">
+                <a class="hover:text-primary" href="/">Tìm việc làm</a>
+                <a class="hover:text-primary" href="#">Hồ sơ & Đơn ứng tuyển</a>
+                <a class="hover:text-primary" href="#">Nhà tuyển dụng</a>
+            </nav>
+            <div class="flex items-center gap-4">
+                <button class="px-6 py-2 rounded-xl bg-primary text-white font-semibold hover:bg-primary-container transition-all">
+                    Đăng xuất
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="w-full pt-20 flex-1">
+        @RenderBody()
+    </main>
+
+    <footer class="w-full bg-surface-card shadow-sm mt-12 border-t border-border-subtle">
+        <div class="max-w-[1200px] mx-auto px-4 py-8 flex justify-between text-text-muted text-sm">
+            <p>© 2026 NexusTalent ATS. Bảo lưu mọi quyền.</p>
+            <p>Powered by SignalR & MVC5</p>
+        </div>
+    </footer>
+
+    <!-- Script SignalR -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/signalr.js/2.4.3/jquery.signalR.min.js"></script>
+    <script src="/signalr/hubs"></script>
+    @RenderSection("scripts", required: false)
+</body>
+</html>

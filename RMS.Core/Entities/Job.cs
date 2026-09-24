@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -55,3 +55,4 @@ namespace RMS.Core.Entities
         public virtual ICollection<Bookmark> Bookmarks { get; set; }
     }
 }
+

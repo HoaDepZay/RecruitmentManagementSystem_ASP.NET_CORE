@@ -1,15 +1,15 @@
-using System.Data.Entity;
+﻿using System.Data.Entity;
 using RMS.Core.Entities;
 
 namespace RMS.DAL
 {
     public class AppDbContext : DbContext
     {
-        // Truyền chuỗi kết nối từ Web.config (hoặc connections.config) có tên "DefaultConnection"
-        public AppDbContext() : base("name=DefaultConnection")
+        // Truyá»n chuá»—i káº¿t ná»‘i tá»« Web.config (hoáº·c connections.config) cÃ³ tÃªn "DefaultConnection"
+        public AppDbContext(string connectionString) : base(connectionString)
         {
-            // Không tự động tạo DB vì chúng ta đã tạo Database từ trước bằng SQL script
-            Database.SetInitializer<AppDbContext>(null);
+            // KhÃ´ng tá»± Ä‘á»™ng táº¡o DB vÃ¬ chÃºng ta Ä‘Ã£ táº¡o Database tá»« trÆ°á»›c báº±ng SQL script
+            Database.SetInitializer(new CreateDatabaseIfNotExists<AppDbContext>());
         }
 
         public DbSet<User> Users { get; set; }
@@ -27,8 +27,8 @@ namespace RMS.DAL
         {
             base.OnModelCreating(modelBuilder);
 
-            // Fluent API (nếu cần thiết để ghi đè Data Annotations)
-            // Ví dụ: Bỏ cascading delete để tránh lỗi vòng lặp foreign key
+            // Fluent API (náº¿u cáº§n thiáº¿t Ä‘á»ƒ ghi Ä‘Ã¨ Data Annotations)
+            // VÃ­ dá»¥: Bá» cascading delete Ä‘á»ƒ trÃ¡nh lá»—i vÃ²ng láº·p foreign key
             modelBuilder.Entity<Application>()
                 .HasRequired(a => a.Job)
                 .WithMany(j => j.Applications)
@@ -49,3 +49,6 @@ namespace RMS.DAL
         }
     }
 }
+
+
+

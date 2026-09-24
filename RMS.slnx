@@ -1,2 +1,7 @@
 <Solution>
+  <Folder Name="/Solution Items/" />
+  <Project Path="D:/RecruitmentManagementSystem/RMS.BLL/RMS.BLL.csproj" />
+  <Project Path="D:/RecruitmentManagementSystem/RMS.Core/RMS.Core.csproj" />
+  <Project Path="D:/RecruitmentManagementSystem/RMS.DAL/RMS.DAL.csproj" />
+  <Project Path="D:/RecruitmentManagementSystem/RMS.Web/RMS.Web.csproj" Id="06625cf3-7584-4afc-b7c1-e3cc714e4b1b" />
 </Solution>

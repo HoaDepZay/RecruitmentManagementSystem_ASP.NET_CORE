@@ -1,4 +1,4 @@
-using Microsoft.AspNet.SignalR;
+using Microsoft.AspNetCore.SignalR;
 
 namespace RMS.Web.Hubs
 {
@@ -9,7 +9,7 @@ namespace RMS.Web.Hubs
         public void SendNotificationToUser(string userId, string message)
         {
             // Clients.User(userId) yêu c?u c?u hình IUserIdProvider trong Startup.cs
-            Clients.User(userId).receiveNotification(message);
+            Clients.User(userId).SendAsync("receiveNotification", message);
         }
     }
 }

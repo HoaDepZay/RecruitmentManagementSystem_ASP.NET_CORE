@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -33,8 +33,19 @@ namespace RMS.Core.Entities
         [StringLength(50)]
         public string ApprovalStatus { get; set; }
 
+        public string Description { get; set; }
+        
+        [StringLength(100)]
+        public string CompanySize { get; set; }
+        
+        [StringLength(128)]
+        public string IndustryId { get; set; }
+
         [ForeignKey("UserId")]
         public virtual User User { get; set; }
+
+        [ForeignKey("IndustryId")]
+        public virtual Industry Industry { get; set; }
 
         public virtual ICollection<Job> Jobs { get; set; }
     }
