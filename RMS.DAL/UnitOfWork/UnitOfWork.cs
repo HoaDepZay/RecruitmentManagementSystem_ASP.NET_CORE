@@ -10,30 +10,49 @@ namespace RMS.DAL.UnitOfWork
         private readonly AppDbContext _context;
 
         public IGenericRepository<User> Users { get; private set; }
-        public IGenericRepository<CandidateProfile> CandidateProfiles { get; private set; }
-        public IGenericRepository<CV> CVs { get; private set; }
+        public IGenericRepository<UserOtp> UserOtps { get; private set; }
+        public IGenericRepository<UserRefreshToken> UserRefreshTokens { get; private set; }
+        public IGenericRepository<Category> Categories { get; private set; }
+        public IGenericRepository<Location> Locations { get; private set; }
+        public IGenericRepository<Level> Levels { get; private set; }
         public IGenericRepository<Company> Companies { get; private set; }
-        public IGenericRepository<Industry> Industries { get; private set; }
-        public IGenericRepository<Province> Provinces { get; private set; }
+        public IGenericRepository<CompanyMember> CompanyMembers { get; private set; }
+        public IGenericRepository<Candidate> Candidates { get; private set; }
+        public IGenericRepository<CandidateCv> CandidateCvs { get; private set; }
+        public IGenericRepository<CandidateSkill> CandidateSkills { get; private set; }
+        public IGenericRepository<CandidateExperience> CandidateExperiences { get; private set; }
+        public IGenericRepository<CandidateEducation> CandidateEducations { get; private set; }
         public IGenericRepository<Job> Jobs { get; private set; }
+        public IGenericRepository<JobCategory> JobCategories { get; private set; }
+        public IGenericRepository<JobLocation> JobLocations { get; private set; }
+        public IGenericRepository<SavedJob> SavedJobs { get; private set; }
         public IGenericRepository<Application> Applications { get; private set; }
-        public IGenericRepository<Bookmark> Bookmarks { get; private set; }
+        public IGenericRepository<ApplicationHistory> ApplicationHistories { get; private set; }
         public IGenericRepository<Notification> Notifications { get; private set; }
 
         public UnitOfWork(AppDbContext context)
         {
             _context = context;
 
-            // Khởi tạo các Repository cụ thể
             Users = new GenericRepository<User>(_context);
-            CandidateProfiles = new GenericRepository<CandidateProfile>(_context);
-            CVs = new GenericRepository<CV>(_context);
+            UserOtps = new GenericRepository<UserOtp>(_context);
+            UserRefreshTokens = new GenericRepository<UserRefreshToken>(_context);
+            Categories = new GenericRepository<Category>(_context);
+            Locations = new GenericRepository<Location>(_context);
+            Levels = new GenericRepository<Level>(_context);
             Companies = new GenericRepository<Company>(_context);
-            Industries = new GenericRepository<Industry>(_context);
-            Provinces = new GenericRepository<Province>(_context);
+            CompanyMembers = new GenericRepository<CompanyMember>(_context);
+            Candidates = new GenericRepository<Candidate>(_context);
+            CandidateCvs = new GenericRepository<CandidateCv>(_context);
+            CandidateSkills = new GenericRepository<CandidateSkill>(_context);
+            CandidateExperiences = new GenericRepository<CandidateExperience>(_context);
+            CandidateEducations = new GenericRepository<CandidateEducation>(_context);
             Jobs = new GenericRepository<Job>(_context);
+            JobCategories = new GenericRepository<JobCategory>(_context);
+            JobLocations = new GenericRepository<JobLocation>(_context);
+            SavedJobs = new GenericRepository<SavedJob>(_context);
             Applications = new GenericRepository<Application>(_context);
-            Bookmarks = new GenericRepository<Bookmark>(_context);
+            ApplicationHistories = new GenericRepository<ApplicationHistory>(_context);
             Notifications = new GenericRepository<Notification>(_context);
         }
 

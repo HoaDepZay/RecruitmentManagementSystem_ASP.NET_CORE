@@ -1,96 +1,190 @@
-﻿@{
+@{
     ViewData["Title"] = "Đăng ký";
 }
-<div x-data="{ role: '@(ViewBag.Role ?? "Candidate")' }" class="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-md w-full bg-white p-8 rounded-2xl shadow-xl">
-        <div class="text-center mb-6">
-            <h2 class="text-3xl font-black text-gray-900">Tạo tài khoản mới ✨</h2>
-            <p class="mt-2 text-gray-500">Tham gia nền tảng tuyển dụng hàng đầu.</p>
-        </div>
+<div x-data="{ 
+    role: '@(ViewBag.Role ?? "Candidate")',
+    init() {
+        this.$watch('role', val => {
+            const url = new URL(window.location.href);
+            if (val === 'Employer') {
+                url.searchParams.set('role', 'Employer');
+            } else {
+                url.searchParams.delete('role');
+            }
+            window.history.replaceState({}, '', url);
+
+            const btnRegister = document.getElementById('header-btn-register');
+            const btnEmployer = document.getElementById('header-btn-employer');
+            if (btnRegister && btnEmployer) {
+                const activeClasses = ['bg-primary', 'text-white', 'hover:bg-blue-700', 'shadow-sm', 'hover:-translate-y-0.5', 'hover:shadow-md'];
+                const inactiveClasses = ['text-slate-600', 'hover:text-primary', 'hover:bg-slate-100'];
+
+                if (val === 'Employer') {
+                    btnRegister.classList.remove(...activeClasses);
+                    btnRegister.classList.add(...inactiveClasses);
+                    btnEmployer.classList.remove(...inactiveClasses);
+                    btnEmployer.classList.add(...activeClasses);
+                } else {
+                    btnEmployer.classList.remove(...activeClasses);
+                    btnEmployer.classList.add(...inactiveClasses);
+                    btnRegister.classList.remove(...inactiveClasses);
+                    btnRegister.classList.add(...activeClasses);
+                }
+            }
+        });
+    }
+}" class="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-slate-50 py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md w-full bg-white p-8 rounded-2xl shadow-xl border border-slate-200/80">
         
-        @if (ViewBag.Error != null)
+        @if (ViewBag.Step == "VerifyOtp")
         {
-            <div class="bg-red-50 border-l-4 border-red-500 p-4 mb-6 rounded-lg flex items-center">
-                <i class="fa-solid fa-circle-exclamation text-red-500 mr-3"></i>
-                <p class="text-sm text-red-700 font-bold">@ViewBag.Error</p>
-            </div>
-        }
-
-        <!-- Role Selection Tabs -->
-        <div class="flex p-1 bg-gray-100 rounded-xl mb-6">
-            <button @@click="role = 'Candidate'" :class="role === 'Candidate' ? 'bg-white shadow text-primary font-bold' : 'text-gray-500 hover:text-gray-700'" class="flex-1 py-2.5 text-sm rounded-lg transition-all duration-200">
-                👤 Ứng viên
-            </button>
-            <button @@click="role = 'Employer'" :class="role === 'Employer' ? 'bg-white shadow text-primary font-bold' : 'text-gray-500 hover:text-gray-700'" class="flex-1 py-2.5 text-sm rounded-lg transition-all duration-200">
-                🏢 Nhà tuyển dụng
-            </button>
-        </div>
-
-        <form class="space-y-5" action="/Auth/Register" method="POST">
-            <input type="hidden" name="role" x-model="role" />
-            
-            <!-- Dynamic Fields -->
-            <div x-show="role === 'Candidate'" x-transition.opacity>
-                <label for="fullName" class="block text-sm font-semibold text-gray-700">Họ và tên</label>
-                <div class="mt-1 relative rounded-md shadow-sm">
-                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <i class="fa-regular fa-user text-gray-400"></i>
-                    </div>
-                    <input type="text" name="fullName" id="fullName" class="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors" placeholder="Nguyễn Văn A">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-50 text-primary mb-3 shadow-2xs">
+                    <i data-lucide="mail-check" class="w-7 h-7"></i>
                 </div>
+                <h2 class="text-3xl font-black text-slate-900 tracking-tight">Xác thực Email</h2>
+                <p class="mt-2 text-sm text-slate-500">
+                    Chúng tôi đã gửi mã xác thực OTP 6 số đến email:
+                    <br><strong class="text-primary font-bold">@ViewBag.Email</strong>
+                </p>
             </div>
 
-            <div x-show="role === 'Employer'" x-transition.opacity style="display: none;">
-                <label for="companyName" class="block text-sm font-semibold text-gray-700">Tên công ty</label>
-                <div class="mt-1 relative rounded-md shadow-sm mb-4">
-                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <i class="fa-solid fa-building text-gray-400"></i>
-                    </div>
-                    <input type="text" name="companyName" id="companyName" class="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors" placeholder="Tập đoàn Công nghệ ABC">
+            @if (ViewBag.Error != null)
+            {
+                <div class="bg-rose-50 border border-rose-200 p-4 mb-6 rounded-2xl flex items-center text-rose-800 shadow-xs">
+                    <i data-lucide="alert-circle" class="w-5 h-5 text-rose-600 mr-2.5 flex-shrink-0"></i>
+                    <p class="text-sm font-semibold">@ViewBag.Error</p>
                 </div>
-                <label for="taxCode" class="block text-sm font-semibold text-gray-700">Mã số thuế</label>
-                <div class="mt-1 relative rounded-md shadow-sm">
-                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <i class="fa-solid fa-file-invoice text-gray-400"></i>
-                    </div>
-                    <input type="text" name="taxCode" id="taxCode" class="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors" placeholder="0312345678">
-                </div>
-            </div>
+            }
 
-            <!-- Common Fields -->
-            <div>
-                <label for="email" class="block text-sm font-semibold text-gray-700">Email</label>
-                <div class="mt-1 relative rounded-md shadow-sm">
-                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <i class="fa-regular fa-envelope text-gray-400"></i>
+            <form class="space-y-6" action="/Auth/VerifyRegisterOtp" method="POST">
+                <input type="hidden" name="email" value="@ViewBag.Email" />
+                <div>
+                    <label for="otpCode" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mã OTP (6 chữ số)</label>
+                    <div class="relative rounded-xl shadow-2xs">
+                        <input type="text" name="otpCode" id="otpCode" required class="block w-full px-3 py-3 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition text-center text-3xl font-bold tracking-widest text-primary" placeholder="------" maxlength="6" autofocus>
                     </div>
-                    <input type="email" name="email" id="email" required class="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors" placeholder="nguyenvan@example.com">
+                    <p class="text-xs text-slate-400 mt-2 text-center">Mã OTP có hiệu lực trong vòng 10 phút.</p>
                 </div>
-            </div>
-            <div x-data="{ showPassword: false }">
-                <label for="password" class="block text-sm font-semibold text-gray-700">Mật khẩu</label>
-                <div class="mt-1 relative rounded-md shadow-sm">
-                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                        <i class="fa-solid fa-lock text-gray-400"></i>
-                    </div>
-                    <input x-bind:type="showPassword ? 'text' : 'password'" name="password" id="password" required class="block w-full pl-10 pr-10 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors" placeholder="••••••••">
-                    <button type="button" @@click="showPassword = !showPassword" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 focus:outline-none">
-                        <i class="fa-solid" :class="showPassword ? 'fa-eye-slash' : 'fa-eye'"></i>
+
+                <div>
+                    <button type="submit" class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl shadow-xs text-sm font-bold text-white bg-primary hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        <span>Xác nhận và Kích hoạt tài khoản</span>
                     </button>
                 </div>
-            </div>
+            </form>
 
-            <div class="pt-2">
-                <button type="submit" class="w-full flex justify-center py-3 px-4 border border-transparent rounded-xl shadow-sm text-sm font-bold text-white bg-primary hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg">
-                    Đăng ký tài khoản
+            <div class="mt-6 text-center border-t border-slate-100 pt-5">
+                <a href="/Auth/Register" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 transition">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    <span>Quay lại đăng ký tài khoản khác</span>
+                </a>
+            </div>
+        }
+        else
+        {
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-50 text-primary mb-3 shadow-2xs">
+                    <i data-lucide="user-plus" class="w-7 h-7"></i>
+                </div>
+                <h2 class="text-3xl font-black text-slate-900 tracking-tight">Tạo tài khoản mới</h2>
+                <p class="mt-1 text-sm text-slate-500">Tham gia nền tảng tuyển dụng hàng đầu.</p>
+            </div>
+            
+            @if (ViewBag.Error != null)
+            {
+                <div class="bg-rose-50 border border-rose-200 p-4 mb-6 rounded-2xl flex items-center text-rose-800 shadow-xs">
+                    <i data-lucide="alert-circle" class="w-5 h-5 text-rose-600 mr-2.5 flex-shrink-0"></i>
+                    <p class="text-sm font-semibold">@ViewBag.Error</p>
+                </div>
+            }
+
+            <!-- Role Selection Tabs -->
+            <div class="flex p-1 bg-slate-100 rounded-xl mb-6">
+                <button type="button" @@click="role = 'Candidate'" :class="role === 'Candidate' ? 'bg-white shadow text-primary font-bold' : 'text-slate-500 hover:text-slate-700'" class="flex-1 inline-flex items-center justify-center gap-2 py-2.5 text-sm rounded-lg transition-all duration-200">
+                    <i data-lucide="user" class="w-4 h-4"></i>
+                    <span>Ứng viên</span>
+                </button>
+                <button type="button" @@click="role = 'Employer'" :class="role === 'Employer' ? 'bg-white shadow text-primary font-bold' : 'text-slate-500 hover:text-slate-700'" class="flex-1 inline-flex items-center justify-center gap-2 py-2.5 text-sm rounded-lg transition-all duration-200">
+                    <i data-lucide="building-2" class="w-4 h-4"></i>
+                    <span>Nhà tuyển dụng</span>
                 </button>
             </div>
-        </form>
-        <div class="mt-6 text-center">
-            <p class="text-sm text-gray-600">
-                Đã có tài khoản? 
-                <a href="/Auth/Login" class="font-bold text-primary hover:text-blue-800 transition">Đăng nhập</a>
-            </p>
-        </div>
+
+            <form class="space-y-4" action="/Auth/Register" method="POST">
+                <input type="hidden" name="role" x-model="role" />
+                
+                <!-- Candidate Fields -->
+                <div x-show="role === 'Candidate'" x-transition.opacity>
+                    <label for="fullName" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Họ và tên</label>
+                    <div class="relative rounded-xl shadow-2xs">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                            <i data-lucide="user" class="w-4 h-4 text-slate-400"></i>
+                        </div>
+                        <input type="text" name="fullName" id="fullName" class="block w-full pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition text-sm text-slate-800" placeholder="Nguyễn Văn A">
+                    </div>
+                </div>
+
+                <!-- Employer Fields -->
+                <div x-show="role === 'Employer'" x-transition.opacity style="display: none;">
+                    <label for="companyName" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tên công ty</label>
+                    <div class="relative rounded-xl shadow-2xs mb-3">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                            <i data-lucide="building-2" class="w-4 h-4 text-slate-400"></i>
+                        </div>
+                        <input type="text" name="companyName" id="companyName" class="block w-full pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition text-sm text-slate-800" placeholder="Tập đoàn Công nghệ ABC">
+                    </div>
+                    <label for="taxCode" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mã số thuế</label>
+                    <div class="relative rounded-xl shadow-2xs">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                            <i data-lucide="file-text" class="w-4 h-4 text-slate-400"></i>
+                        </div>
+                        <input type="text" name="taxCode" id="taxCode" class="block w-full pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition text-sm text-slate-800" placeholder="0312345678">
+                    </div>
+                </div>
+
+                <!-- Common Fields -->
+                <div>
+                    <label for="email" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Email đăng ký</label>
+                    <div class="relative rounded-xl shadow-2xs">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                            <i data-lucide="mail" class="w-4 h-4 text-slate-400"></i>
+                        </div>
+                        <input type="email" name="email" id="email" required class="block w-full pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition text-sm text-slate-800" placeholder="nguyenvan@example.com">
+                    </div>
+                </div>
+                <div x-data="{ showPassword: false }">
+                    <label for="password" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mật khẩu</label>
+                    <div class="relative rounded-xl shadow-2xs">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                            <i data-lucide="lock" class="w-4 h-4 text-slate-400"></i>
+                        </div>
+                        <input x-bind:type="showPassword ? 'text' : 'password'" name="password" id="password" required minlength="6" class="block w-full pl-10 pr-10 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition text-sm text-slate-800" placeholder="••••••••">
+                        <button type="button" @@click="showPassword = !showPassword" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none">
+                            <i x-show="!showPassword" data-lucide="eye" class="w-4 h-4"></i>
+                            <i x-show="showPassword" data-lucide="eye-off" class="w-4 h-4" style="display: none;"></i>
+                        </button>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1.5 flex items-center gap-1.5">
+                        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-primary flex-shrink-0"></i>
+                        <span>Tối thiểu 6 ký tự, gồm ít nhất 1 chữ hoa (A-Z) và 1 ký tự đặc biệt (!@@#$%...).</span>
+                    </p>
+                </div>
+
+                <div class="pt-2">
+                    <button type="submit" class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl shadow-xs text-sm font-bold text-white bg-primary hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span>Gửi OTP xác thực & Đăng ký</span>
+                    </button>
+                </div>
+            </form>
+            <div class="mt-6 text-center border-t border-slate-100 pt-5">
+                <p class="text-sm text-slate-600">
+                    Đã có tài khoản? 
+                    <a href="/Auth/Login" class="font-bold text-primary hover:underline transition">Đăng nhập</a>
+                </p>
+            </div>
+        }
     </div>
 </div>

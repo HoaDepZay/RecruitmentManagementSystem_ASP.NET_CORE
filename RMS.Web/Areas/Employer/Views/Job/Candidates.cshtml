@@ -1,0 +1,423 @@
+@model List<RMS.BLL.DTOs.JobApplicationItemDto>
+@using RMS.Core.Entities
+@{
+    Layout = "_EmployerLayout";
+    var job = ViewBag.Job as Job;
+    ViewData["Title"] = $"Ứng viên: {job?.Title}";
+    var currentStatus = (ViewBag.CurrentStatus as string) ?? "";
+    var totalCount = Model?.Count ?? 0;
+}
+
+<div class="space-y-6" x-data="{
+    showInterviewModal: false,
+    showRejectModal: false,
+    showDetailModal: false,
+    selectedApp: { id: 0, name: '', email: '', phone: '', cvUrl: '', coverLetter: '', status: '', note: '' },
+    interviewData: { time: '', type: 'Trực tiếp', location: '', note: '', sendEmail: true },
+    rejectData: { note: '', sendEmail: true },
+
+    openInterview(id, name, email) {
+        this.selectedApp.id = id;
+        this.selectedApp.name = name;
+        this.selectedApp.email = email;
+        this.showInterviewModal = true;
+    },
+    openReject(id, name, email) {
+        this.selectedApp.id = id;
+        this.selectedApp.name = name;
+        this.selectedApp.email = email;
+        this.showRejectModal = true;
+    },
+    async openDetail(id) {
+        try {
+            let res = await fetch('/Employer/Job/ApplicationDetail/' + id);
+            let data = await res.json();
+            if (data.success) {
+                this.selectedApp = data.data;
+                this.showDetailModal = true;
+            }
+        } catch (e) {
+            console.error(e);
+        }
+    }
+}">
+
+    <!-- Flash Notifications -->
+    @if (TempData["Success"] != null)
+    {
+        <div x-data="{ show: true }" x-show="show" x-transition class="flex items-center justify-between p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-emerald-800 shadow-xs">
+            <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-600">
+                    <i data-lucide="check" class="w-4 h-4"></i>
+                </span>
+                <p class="text-sm font-semibold">@TempData["Success"]</p>
+            </div>
+            <button @@click="show = false" class="text-emerald-500 hover:text-emerald-700 font-semibold p-1">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div x-data="{ show: true }" x-show="show" x-transition class="flex items-center justify-between p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-800 shadow-xs">
+            <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-xl bg-rose-100 flex items-center justify-center text-rose-600">
+                    <i data-lucide="alert-circle" class="w-4 h-4"></i>
+                </span>
+                <p class="text-sm font-semibold">@TempData["Error"]</p>
+            </div>
+            <button @@click="show = false" class="text-rose-500 hover:text-rose-700 font-semibold p-1">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+    }
+
+    <!-- Header Section -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+        <div>
+            <div class="flex items-center gap-2 mb-1">
+                <a href="/Employer/Job" class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-blue-600 transition">
+                    <i data-lucide="arrow-left" class="w-3 h-3"></i>
+                    <span>Tin tuyển dụng</span>
+                </a>
+                <span class="text-slate-400">/</span>
+                <span class="text-xs font-bold text-slate-600">Quy trình duyệt hồ sơ (ATS)</span>
+            </div>
+            <h2 class="text-2xl font-black text-slate-800 tracking-tight">@job?.Title</h2>
+            <p class="text-xs text-slate-500 mt-1">Hạn nộp hồ sơ: <b class="text-slate-700">@job?.Deadline.ToString("dd/MM/yyyy")</b> • Trạng thái tin: <span class="font-bold text-emerald-600">@job?.Status</span></p>
+        </div>
+
+        <div>
+            <a href="/Employer/Job" class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition">
+                <i data-lucide="arrow-left" class="w-4 h-4 text-slate-500"></i>
+                <span>Về danh sách tin</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- ATS Pipeline Tabs -->
+    <div class="flex items-center gap-2 overflow-x-auto pb-2">
+        <a href="/Employer/Job/Candidates/@job.Id" class="px-4 py-2 rounded-xl text-xs font-bold transition @(string.IsNullOrEmpty(currentStatus) ? "bg-blue-600 text-white shadow-sm" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200")">
+            Tất cả (@totalCount)
+        </a>
+        <a href="/Employer/Job/Candidates/@job.Id?status=PENDING" class="px-4 py-2 rounded-xl text-xs font-bold transition @(currentStatus == "PENDING" ? "bg-blue-600 text-white shadow-sm" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200")">
+            Chờ duyệt
+        </a>
+        <a href="/Employer/Job/Candidates/@job.Id?status=VIEWED" class="px-4 py-2 rounded-xl text-xs font-bold transition @(currentStatus == "VIEWED" ? "bg-indigo-600 text-white shadow-sm" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200")">
+            Đã xem CV
+        </a>
+        <a href="/Employer/Job/Candidates/@job.Id?status=INTERVIEW" class="px-4 py-2 rounded-xl text-xs font-bold transition @(currentStatus == "INTERVIEW" ? "bg-emerald-600 text-white shadow-sm" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200")">
+            Mời phỏng vấn
+        </a>
+        <a href="/Employer/Job/Candidates/@job.Id?status=REJECTED" class="px-4 py-2 rounded-xl text-xs font-bold transition @(currentStatus == "REJECTED" ? "bg-rose-600 text-white shadow-sm" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200")">
+            Đã từ chối
+        </a>
+    </div>
+
+    <!-- Candidate List Table -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        @if (Model == null || !Model.Any())
+        {
+            <div class="p-12 text-center">
+                <div class="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mx-auto mb-4 text-slate-400">
+                    <i data-lucide="inbox" class="w-8 h-8"></i>
+                </div>
+                <h4 class="text-lg font-bold text-slate-700">Chưa có hồ sơ nào trong mục này</h4>
+                <p class="text-sm text-slate-500 max-w-md mx-auto mt-1">Khi có ứng viên nộp hồ sơ, danh sách sẽ hiển thị tại đây.</p>
+            </div>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/75 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                            <th class="py-3.5 px-6">Ứng viên</th>
+                            <th class="py-3.5 px-6">Hồ sơ CV</th>
+                            <th class="py-3.5 px-6">Ngày nộp</th>
+                            <th class="py-3.5 px-6">Trạng thái ATS</th>
+                            <th class="py-3.5 px-6 text-right">Hành động</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-sm">
+                        @foreach (var item in Model)
+                        {
+                            var initial = !string.IsNullOrEmpty(item.CandidateName) ? item.CandidateName.Substring(0, 1).ToUpper() : "U";
+                            <tr class="hover:bg-slate-50/60 transition-colors">
+                                <td class="py-4 px-6">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center font-bold text-base shadow-xs flex-shrink-0">
+                                            @initial
+                                        </div>
+                                        <div>
+                                            <p class="font-bold text-slate-800">@item.CandidateName</p>
+                                            <p class="text-xs text-slate-500 mt-0.5">@item.CandidateEmail • @item.CandidatePhone</p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="py-4 px-6">
+                                    <a href="@item.CvUrl" target="_blank" @@click="openDetail(@item.Id)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-600 transition">
+                                        <i data-lucide="file-text" class="w-3.5 h-3.5 text-blue-500"></i>
+                                        <span class="truncate max-w-[150px]">@item.CvName</span>
+                                    </a>
+                                </td>
+                                <td class="py-4 px-6 text-slate-500 text-xs">
+                                    @item.AppliedAt.ToString("dd/MM/yyyy HH:mm")
+                                </td>
+                                <td class="py-4 px-6">
+                                    @if (item.Status == "PENDING")
+                                    {
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                                            <i data-lucide="clock" class="w-3 h-3 text-blue-600"></i> Mới nộp
+                                        </span>
+                                    }
+                                    else if (item.Status == "VIEWED")
+                                    {
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                            <i data-lucide="eye" class="w-3 h-3 text-indigo-600"></i> Đã xem CV
+                                        </span>
+                                    }
+                                    else if (item.Status == "INTERVIEW")
+                                    {
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            <i data-lucide="calendar-check" class="w-3 h-3 text-emerald-600"></i> Mời phỏng vấn
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                            <i data-lucide="x-circle" class="w-3 h-3 text-rose-600"></i> Đã từ chối
+                                        </span>
+                                    }
+                                </td>
+                                <td class="py-4 px-6 text-right">
+                                    <div class="flex items-center justify-end gap-2">
+                                        <button @@click="openDetail(@item.Id)" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl shadow-2xs transition">
+                                            <i data-lucide="eye" class="w-3.5 h-3.5"></i> Chi tiết
+                                        </button>
+
+                                        @if (item.Status != "INTERVIEW")
+                                        {
+                                            <button @@click="openInterview(@item.Id, '@item.CandidateName', '@item.CandidateEmail')" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition">
+                                                <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Phỏng vấn
+                                            </button>
+                                        }
+
+                                        @if (item.Status != "REJECTED")
+                                        {
+                                            <button @@click="openReject(@item.Id, '@item.CandidateName', '@item.CandidateEmail')" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-xl transition">
+                                                <i data-lucide="user-x" class="w-3.5 h-3.5"></i> Từ chối
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <!-- MODAL 1: MỜI PHỎNG VẤN (TỰ ĐỘNG GỬI EMAIL) -->
+    <div x-show="showInterviewModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" style="display: none;">
+        <div @@click.away="showInterviewModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div class="flex items-center gap-3 text-emerald-600">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-600">
+                        <i data-lucide="calendar-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800">Thư Mời Phỏng Vấn</h3>
+                        <p class="text-xs text-slate-500" x-text="'Ứng viên: ' + selectedApp.name + ' (' + selectedApp.email + ')'"></p>
+                    </div>
+                </div>
+                <button @@click="showInterviewModal = false" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form action="/Employer/Job/UpdateApplicationStatus" method="post" class="mt-4 space-y-4">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ApplicationId" :value="selectedApp.id" />
+                <input type="hidden" name="JobId" value="@job.Id" />
+                <input type="hidden" name="NewStatus" value="INTERVIEW" />
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        @{
+                            var interviewTimePicker = new DatePickerViewModel
+                            {
+                                Name = "InterviewTime",
+                                Label = "Thời gian phỏng vấn",
+                                Required = true,
+                                EnableTime = true,
+                                Placeholder = "Chọn ngày & giờ...",
+                                MinDate = "today"
+                            };
+                        }
+                        <partial name="_DatePicker" model="interviewTimePicker" />
+                    </div>
+
+                    <div>
+                        @{
+                            var interviewTypeItems = new List<DropdownItemViewModel>
+                            {
+                                new DropdownItemViewModel { Value = "Trực tiếp tại văn phòng", Text = "Trực tiếp tại văn phòng", Icon = "building-2" },
+                                new DropdownItemViewModel { Value = "Online qua Google Meet", Text = "Online qua Google Meet", Icon = "video" },
+                                new DropdownItemViewModel { Value = "Online qua Microsoft Teams", Text = "Online qua Microsoft Teams", Icon = "video" },
+                                new DropdownItemViewModel { Value = "Online qua Zoom", Text = "Online qua Zoom", Icon = "video" }
+                            };
+                            var interviewTypeDropdown = new DropdownViewModel
+                            {
+                                Name = "InterviewType",
+                                Label = "Hình thức",
+                                Required = true,
+                                SelectedValue = "Trực tiếp tại văn phòng",
+                                Items = interviewTypeItems,
+                                Searchable = false
+                            };
+                        }
+                        <partial name="_Dropdown" model="interviewTypeDropdown" />
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Địa điểm hoặc Link phòng họp <span class="text-rose-500">*</span></label>
+                    <input type="text" name="InterviewLocation" required placeholder="VD: Tầng 12, Tòa nhà Bitexco, Q.1 hoặc link meet.google.com/xyz" 
+                           class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 outline-none transition" />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Ghi chú thêm cho ứng viên</label>
+                    <textarea name="Note" rows="3" placeholder="Mang theo bản in CV, chuẩn bị portfolio, liên hệ HR khi tới sảnh..." 
+                              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-600 outline-none transition"></textarea>
+                </div>
+
+                <div class="flex items-center gap-2 pt-2">
+                    <input type="checkbox" id="sendInterviewEmail" name="SendEmail" value="true" checked class="w-4 h-4 text-emerald-600 rounded" />
+                    <label for="sendInterviewEmail" class="text-xs font-semibold text-slate-700 cursor-pointer">Tự động gửi email thư mời phỏng vấn đến ứng viên</label>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                    <button type="button" @@click="showInterviewModal = false" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Hủy</button>
+                    <button type="submit" class="inline-flex items-center gap-2 px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow-xs transition">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span>Gửi Thư Mời & Đổi Trạng Thái</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: TỪ CHỐI HỒ SƠ (TỰ ĐỘNG GỬI EMAIL THƯ TỪ CHỐI LỊCH SỰ) -->
+    <div x-show="showRejectModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" style="display: none;">
+        <div @@click.away="showRejectModal = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center gap-3 text-rose-600 mb-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center text-rose-600">
+                    <i data-lucide="user-x" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800">Từ Chối Hồ Sơ</h3>
+                    <p class="text-xs text-slate-500" x-text="'Ứng viên: ' + selectedApp.name"></p>
+                </div>
+            </div>
+
+            <form action="/Employer/Job/UpdateApplicationStatus" method="post" class="mt-4 space-y-4">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="ApplicationId" :value="selectedApp.id" />
+                <input type="hidden" name="JobId" value="@job.Id" />
+                <input type="hidden" name="NewStatus" value="REJECTED" />
+
+                <div>
+                    @{
+                        var rejectReasons = new List<DropdownItemViewModel>
+                        {
+                            new DropdownItemViewModel { Value = "Kinh nghiệm chưa phù hợp với yêu cầu vị trí", Text = "Kinh nghiệm chưa phù hợp với yêu cầu vị trí" },
+                            new DropdownItemViewModel { Value = "Mức lương mong muốn vượt quá ngân sách", Text = "Mức lương mong muốn vượt quá ngân sách" },
+                            new DropdownItemViewModel { Value = "Kỹ năng chuyên môn chưa đáp ứng yêu cầu", Text = "Kỹ năng chuyên môn chưa đáp ứng yêu cầu" },
+                            new DropdownItemViewModel { Value = "Đã tuyển đủ số lượng cho đợt tuyển này", Text = "Đã tuyển đủ số lượng cho đợt tuyển này" }
+                        };
+                        var rejectDropdown = new DropdownViewModel
+                        {
+                            Name = "Note",
+                            Label = "Lý do từ chối (Lưu nội bộ)",
+                            SelectedValue = "Kinh nghiệm chưa phù hợp với yêu cầu vị trí",
+                            Items = rejectReasons,
+                            Searchable = false
+                        };
+                    }
+                    <partial name="_Dropdown" model="rejectDropdown" />
+                </div>
+
+                <div class="flex items-center gap-2 pt-1">
+                    <input type="checkbox" id="sendRejectEmail" name="SendEmail" value="true" checked class="w-4 h-4 text-rose-600 rounded" />
+                    <label for="sendRejectEmail" class="text-xs font-semibold text-slate-700 cursor-pointer">Tự động gửi email thông báo kết quả (thư cảm ơn) cho ứng viên</label>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                    <button type="button" @@click="showRejectModal = false" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Hủy</button>
+                    <button type="submit" class="inline-flex items-center gap-2 px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold rounded-xl shadow-xs transition">
+                        <i data-lucide="x-circle" class="w-4 h-4"></i>
+                        <span>Xác nhận Từ Chối</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 3: XEM CHI TIẾT HỒ SƠ ỨNG VIÊN -->
+    <div x-show="showDetailModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" style="display: none;">
+        <div @@click.away="showDetailModal = false" class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="user-check" class="w-5 h-5 text-blue-600"></i>
+                    <h3 class="text-lg font-bold text-slate-800">Chi Tiết Hồ Sơ Ứng Tuyển</h3>
+                </div>
+                <button @@click="showDetailModal = false" class="text-slate-400 hover:text-slate-600 text-xl font-bold p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4 text-sm">
+                <div class="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl">
+                    <div>
+                        <p class="text-xs text-slate-500 font-semibold">Họ và tên</p>
+                        <p class="font-bold text-slate-800" x-text="selectedApp.candidateName"></p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-semibold">Email</p>
+                        <p class="font-bold text-slate-800" x-text="selectedApp.candidateEmail"></p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-semibold">Số điện thoại</p>
+                        <p class="font-bold text-slate-800" x-text="selectedApp.candidatePhone"></p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-semibold">Bản CV nộp</p>
+                        <a :href="selectedApp.cvUrl" target="_blank" class="text-blue-600 font-bold hover:underline inline-flex items-center gap-1.5 mt-0.5">
+                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                            <span>Mở CV trong tab mới</span>
+                            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <div x-show="selectedApp.coverLetter">
+                    <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-1">Thư giới thiệu (Cover Letter):</p>
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-slate-700 whitespace-pre-line" x-text="selectedApp.coverLetter"></div>
+                </div>
+
+                <div x-show="selectedApp.employerNote">
+                    <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider mb-1">Ghi chú của nhà tuyển dụng:</p>
+                    <div class="bg-amber-50 p-3 rounded-xl border border-amber-200 text-amber-800 text-xs" x-text="selectedApp.employerNote"></div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                <button type="button" @@click="showDetailModal = false" class="px-5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Đóng</button>
+            </div>
+        </div>
+    </div>
+</div>

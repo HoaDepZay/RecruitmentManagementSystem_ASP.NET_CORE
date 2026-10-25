@@ -1,3 +1,5 @@
+﻿using System.Security.Claims;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using RMS.BLL.DTOs;
 using RMS.BLL.Services;
@@ -8,31 +10,29 @@ namespace RMS.Web.Controllers
     {
         private readonly IApplicationService _applicationService;
 
-        // Dummy constructor for now to avoid DI crash if Ninject not fully setup
-        
-
-        // Dependency Injection via Ninject
         public CandidateController(IApplicationService applicationService)
         {
             _applicationService = applicationService;
         }
 
         [HttpGet]
-        public ActionResult Index()
+        public IActionResult Index()
         {
             return View();
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult ApplyJob(ApplicationDTO dto)
+        public async Task<IActionResult> ApplyJob(ApplyJobDto dto)
         {
-            if (_applicationService != null && _applicationService.ApplyForJob(dto, out string errorMsg))
+            var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!int.TryParse(userIdStr, out int userId))
             {
-                return Json(new { success = true, message = "?ng tuy?n th�nh c�ng!" });
+                return Json(new { success = false, message = "Vui lòng đăng nhập để ứng tuyển." });
             }
-            
-            return Json(new { success = false, message = "C� l?i x?y ra ho?c chua config DI." });
+
+            var result = await _applicationService.ApplyJobAsync(dto, userId);
+            return Json(new { success = result.Success, message = result.Message });
         }
     }
 }

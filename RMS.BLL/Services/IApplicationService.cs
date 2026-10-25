@@ -1,14 +1,19 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using RMS.BLL.DTOs;
 
 namespace RMS.BLL.Services
 {
     public interface IApplicationService
     {
-        // G?i Application (K�m check Rule)
-        bool ApplyForJob(ApplicationDTO applicationDto, out string errorMessage);
-        
-        // C?p nh?t tr?ng th�i
-        bool UpdateStatus(string applicationId, string newStatus);
+        // Phía Ứng viên (Candidate)
+        Task<ServiceResultDto> ApplyJobAsync(ApplyJobDto dto, int candidateUserId);
+        Task<List<CandidateApplicationHistoryDto>> GetCandidateApplicationsAsync(int candidateUserId);
+        Task<ServiceResultDto> ToggleSaveJobAsync(int jobId, int candidateUserId);
+
+        // Phía Nhà tuyển dụng (Employer ATS)
+        Task<List<JobApplicationItemDto>> GetJobApplicationsAsync(int jobId, int companyId, string statusFilter = null);
+        Task<JobApplicationItemDto> GetApplicationDetailAsync(int applicationId, int companyId, int userId);
+        Task<ServiceResultDto> UpdateApplicationStatusAsync(UpdateApplicationStatusDto dto, int companyId, int userId);
     }
 }

@@ -12,21 +12,21 @@ namespace RMS.BLL.Services
             _unitOfWork = unitOfWork;
         }
 
-        // BR-E01: Ph?i c� Company Profile du?c duy?t m?i dang tin
-        public bool CanPostJob(string companyId, out string errorMessage)
+        // BR-E01: Phải có Company Profile được duyệt mới đăng tin
+        public bool CanPostJob(int companyId, out string errorMessage)
         {
             errorMessage = string.Empty;
             var company = _unitOfWork.Companies.GetById(companyId);
             
             if (company == null)
             {
-                errorMessage = "Kh�ng t�m th?y h? so c�ng ty.";
+                errorMessage = "Không tìm thấy hồ sơ công ty.";
                 return false;
             }
 
-            if (company.ApprovalStatus != "APPROVED")
+            if (company.Status != "APPROVED")
             {
-                errorMessage = "C�ng ty c?a b?n chua du?c ph� duy?t. Vui l�ng ch? Admin ki?m duy?t d? c� th? dang tin.";
+                errorMessage = "Công ty của bạn chưa được phê duyệt. Vui lòng chờ Admin kiểm duyệt để có thể đăng tin.";
                 return false;
             }
 

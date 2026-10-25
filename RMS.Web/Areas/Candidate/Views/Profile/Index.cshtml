@@ -1,4 +1,4 @@
-@model RMS.Core.Entities.CandidateProfile
+@model RMS.Web.Areas.Candidate.ViewModels.CandidateProfileViewModel
 @{
     ViewData["Title"] = "Hồ sơ cá nhân";
 }
@@ -6,14 +6,23 @@
 <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
     <div class="border-b border-gray-100 bg-gray-50/50 px-6 py-4 flex justify-between items-center">
         <div>
-            <h2 class="text-xl font-black text-gray-900">Cập nhật Hồ sơ (CV Builder)</h2>
+            <h2 class="text-xl font-black text-gray-900">Cập nhật Hồ sơ ứng viên</h2>
             <p class="text-sm text-gray-500">Hồ sơ chi tiết giúp bạn thu hút nhà tuyển dụng tốt hơn.</p>
         </div>
-        <span class="px-3 py-1 bg-green-100 text-green-700 rounded-lg text-sm font-bold">@Model.JobSearchStatus</span>
+        <span class="px-3 py-1 @(Model.JobSearchStatus ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-700") rounded-lg text-sm font-bold">
+            @(Model.JobSearchStatus ? "Đang tìm việc" : "Không tìm việc")
+        </span>
     </div>
 
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="m-6 p-4 bg-green-50 border-l-4 border-green-500 rounded-lg text-sm font-bold text-green-700">
+            @TempData["SuccessMessage"]
+        </div>
+    }
+
     <form action="/Candidate/Profile/Update" method="POST" class="p-6">
-        <input type="hidden" name="ProfileId" value="@Model.ProfileId" />
+        <input type="hidden" name="Id" value="@Model.Id" />
         
         <!-- Thông tin cơ bản -->
         <h3 class="text-lg font-bold text-primary mb-4 pb-2 border-b"><i class="fa-regular fa-id-card mr-2"></i>Thông tin liên hệ</h3>
@@ -23,86 +32,106 @@
                 <input type="text" name="FullName" value="@Model.FullName" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary">
             </div>
             <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Trạng thái tìm việc</label>
-                <select name="JobSearchStatus" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary bg-white">
-                    <option value="Đang tìm việc" selected="@(Model.JobSearchStatus == "Đang tìm việc" ? "selected" : null)">Đang tìm việc</option>
-                    <option value="Đang xem xét" selected="@(Model.JobSearchStatus == "Đang xem xét" ? "selected" : null)">Đang xem xét</option>
-                    <option value="Không tìm việc" selected="@(Model.JobSearchStatus == "Không tìm việc" ? "selected" : null)">Không tìm việc</option>
-                </select>
+                @{
+                    var statusItems = new List<DropdownItemViewModel>
+                    {
+                        new DropdownItemViewModel { Value = "true", Text = "Đang tìm việc (Hiển thị hồ sơ)", Icon = "check-circle-2" },
+                        new DropdownItemViewModel { Value = "false", Text = "Tạm ngưng tìm việc", Icon = "circle-slash" }
+                    };
+                    var statusDropdown = new DropdownViewModel
+                    {
+                        Name = "JobSearchStatus",
+                        Label = "Trạng thái tìm việc",
+                        SelectedValue = Model.JobSearchStatus ? "true" : "false",
+                        Items = statusItems,
+                        Searchable = false
+                    };
+                }
+                <partial name="_Dropdown" model="statusDropdown" />
             </div>
             <div>
                 <label class="block text-sm font-semibold text-gray-700 mb-1">Số điện thoại</label>
                 <input type="text" name="Phone" value="@Model.Phone" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary">
             </div>
             <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Email liên hệ</label>
-                <input type="email" name="ContactEmail" value="@Model.ContactEmail" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary">
-            </div>
-            <div class="md:col-span-2">
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Địa chỉ</label>
-                <input type="text" name="Address" value="@Model.Address" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary">
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Email tài khoản</label>
+                <input type="email" value="@Model.Email" disabled class="w-full px-4 py-2 border border-gray-200 bg-gray-50 rounded-xl text-gray-500">
             </div>
         </div>
 
-        <!-- Links -->
-        <h3 class="text-lg font-bold text-primary mb-4 pb-2 border-b"><i class="fa-solid fa-link mr-2"></i>Mạng xã hội & Portfolio</h3>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1"><i class="fa-brands fa-github mr-1"></i> GitHub URL</label>
-                <input type="url" name="GithubUrl" value="@Model.GithubUrl" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary" placeholder="https://github.com/username">
-            </div>
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1"><i class="fa-brands fa-linkedin mr-1"></i> LinkedIn URL</label>
-                <input type="url" name="LinkedInUrl" value="@Model.LinkedInUrl" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary" placeholder="https://linkedin.com/in/username">
-            </div>
-        </div>
-
-        <!-- Chuyên môn -->
-        <h3 class="text-lg font-bold text-primary mb-4 pb-2 border-b"><i class="fa-solid fa-briefcase mr-2"></i>Thông tin chuyên môn</h3>
+        <!-- Chuyên môn & Kỹ năng -->
+        <h3 class="text-lg font-bold text-primary mb-4 pb-2 border-b"><i class="fa-solid fa-briefcase mr-2"></i>Kỹ năng & Chuyên môn</h3>
         <div class="grid grid-cols-1 gap-6 mb-8">
             <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Ngành nghề chính</label>
-                <select name="IndustryId" class="w-full md:w-1/2 px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary bg-white">
-                    <option value="">-- Chọn ngành nghề --</option>
-                    @foreach (var ind in ViewBag.Industries)
-                    {
-                        <option value="@ind.IndustryId" selected="@(Model.IndustryId == ind.IndustryId ? "selected" : null)">@ind.Name</option>
-                    }
-                </select>
-            </div>
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Tóm tắt bản thân (Summary)</label>
-                <textarea name="Summary" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary" placeholder="Mô tả ngắn gọn về kinh nghiệm và mục tiêu nghề nghiệp...">@Model.Summary</textarea>
-            </div>
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Kỹ năng chuyên môn (Skills)</label>
-                <input type="text" name="Skills" value="@Model.Skills" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary" placeholder="C#, .NET Core, SQL Server, ReactJS...">
-            </div>
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Kinh nghiệm làm việc (Experience)</label>
-                <textarea name="Experience" rows="4" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary" placeholder="- 2021-2023: Backend Dev tại...
-- 2023-Hiện tại: Fullstack tại...">@Model.Experience</textarea>
-            </div>
-            <div>
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Dự án nổi bật (Projects)</label>
-                <textarea name="Projects" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary">@Model.Projects</textarea>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-1">Học vấn (Education)</label>
-                    <textarea name="Education" rows="2" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary">@Model.Education</textarea>
-                </div>
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 mb-1">Ngoại ngữ (Languages)</label>
-                    <textarea name="Languages" rows="2" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary">@Model.Languages</textarea>
-                </div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Kỹ năng chuyên môn (cách nhau bởi dấu phẩy)</label>
+                <input type="text" name="SkillsString" value="@Model.SkillsString" class="w-full px-4 py-2 border border-gray-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary" placeholder="C#, ASP.NET Core, SQL Server, Tailwind CSS...">
             </div>
         </div>
 
-        <div class="flex justify-end gap-3 pt-6 border-t border-gray-100">
-            <button type="reset" class="px-6 py-2.5 border border-gray-300 text-gray-700 font-bold rounded-xl hover:bg-gray-50 transition">Hủy</button>
-            <button type="submit" class="px-8 py-2.5 bg-primary hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-all duration-300 hover:-translate-y-0.5">Lưu thay đổi</button>
+        <!-- Danh sách CV đã tải lên -->
+        <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-200">
+            <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="file-text" class="w-5 h-5 text-primary"></i>
+                <span>CV đính kèm (Lưu trữ MinIO)</span>
+            </h3>
+            <a href="/Candidate/Resume" class="text-xs font-bold text-primary hover:text-blue-700 hover:underline flex items-center gap-1 transition">
+                <span>Quản lý & Tải lên CV mới</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </a>
+        </div>
+        <div class="mb-8">
+            @if (Model.Cvs != null && Model.Cvs.Any())
+            {
+                <div class="space-y-3">
+                    @foreach (var cv in Model.Cvs)
+                    {
+                        var ext = System.IO.Path.GetExtension(cv.FileUrl)?.ToLower();
+                        bool isPdf = ext == ".pdf";
+
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 border rounded-xl hover:bg-slate-50/70 transition gap-3 @(cv.IsDefault ? "border-blue-200 bg-blue-50/20" : "border-slate-200")">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 @(isPdf ? "bg-red-50 text-red-600" : "bg-blue-50 text-blue-600")">
+                                    <i data-lucide="@(isPdf ? "file-text" : "file")" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <p class="font-bold text-slate-800 text-sm">@cv.CvName</p>
+                                        @if (cv.IsDefault)
+                                        {
+                                            <span class="text-[11px] bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded-full">CV Mặc định</span>
+                                        }
+                                    </div>
+                                    <p class="text-xs text-slate-400 mt-0.5">Tải lên: @cv.CreatedAt.ToString("dd/MM/yyyy HH:mm")</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <a href="/Candidate/Resume/ViewCv/@cv.Id" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+                                    <i data-lucide="eye" class="w-3.5 h-3.5"></i> Xem
+                                </a>
+                                <a href="/Candidate/Resume/DownloadCv/@cv.Id" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg text-primary bg-blue-50 hover:bg-blue-100 transition">
+                                    <i data-lucide="download" class="w-3.5 h-3.5"></i> Tải về
+                                </a>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="text-center py-6 border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
+                    <p class="text-sm text-slate-500">Chưa có CV nào được tải lên.</p>
+                    <a href="/Candidate/Resume" class="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline mt-2">
+                        <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                        <span>Bấm vào đây để tải CV lên MinIO ngay</span>
+                    </a>
+                </div>
+            }
+        </div>
+
+        <div class="flex justify-end pt-4 border-t">
+            <button type="submit" class="px-6 py-2.5 bg-primary hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-all">
+                Lưu thay đổi
+            </button>
         </div>
     </form>
 </div>
-

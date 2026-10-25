@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -8,51 +8,69 @@ namespace RMS.Core.Entities
     [Table("Jobs")]
     public class Job
     {
+        public Job()
+        {
+            Quantity = 1;
+            IsSalaryAgreement = false;
+            Status = "PUBLISHED";
+            IsDeleted = false;
+            CreatedAt = DateTime.Now;
+            UpdatedAt = DateTime.Now;
+            JobCategories = new HashSet<JobCategory>();
+            JobLocations = new HashSet<JobLocation>();
+            SavedJobs = new HashSet<SavedJob>();
+            Applications = new HashSet<Application>();
+        }
+
         [Key]
-        [StringLength(128)]
-        public string JobId { get; set; }
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public int CompanyId { get; set; }
+
+        public int? LevelId { get; set; }
 
         [Required]
-        [StringLength(128)]
-        public string CompanyId { get; set; }
-
-        [Required]
-        [StringLength(128)]
-        public string IndustryId { get; set; }
-
-        [Required]
-        [StringLength(128)]
-        public string ProvinceId { get; set; }
-
-        [Required]
-        [StringLength(255)]
+        [MaxLength(255)]
         public string Title { get; set; }
 
-        public int? SalaryMin { get; set; }
-        public int? SalaryMax { get; set; }
-        
-        [StringLength(100)]
-        public string WorkType { get; set; }
-        
-        public int? Quantity { get; set; }
-        
-        [Column(TypeName = "date")]
-        public DateTime? Deadline { get; set; }
-        
-        [StringLength(50)]
-        public string Status { get; set; }
+        public decimal? SalaryMin { get; set; }
+
+        public decimal? SalaryMax { get; set; }
+
+        public bool IsSalaryAgreement { get; set; }
+
+        [Required]
+        public string JobDescription { get; set; }
+
+        [Required]
+        public string Benefits { get; set; }
+
+        public int Quantity { get; set; }
+
+        [MaxLength(50)]
+        public string JobType { get; set; } // 'FULL_TIME', 'PART_TIME', 'REMOTE'
+
+        public DateTime Deadline { get; set; }
+
+        [MaxLength(20)]
+        public string Status { get; set; } // 'PUBLISHED', 'CLOSED', 'EXPIRED'
+
+        public bool IsDeleted { get; set; }
+
+        public DateTime CreatedAt { get; set; }
+
+        public DateTime UpdatedAt { get; set; }
 
         [ForeignKey("CompanyId")]
         public virtual Company Company { get; set; }
 
-        [ForeignKey("IndustryId")]
-        public virtual Industry Industry { get; set; }
+        [ForeignKey("LevelId")]
+        public virtual Level Level { get; set; }
 
-        [ForeignKey("ProvinceId")]
-        public virtual Province Province { get; set; }
-
+        public virtual ICollection<JobCategory> JobCategories { get; set; }
+        public virtual ICollection<JobLocation> JobLocations { get; set; }
+        public virtual ICollection<SavedJob> SavedJobs { get; set; }
         public virtual ICollection<Application> Applications { get; set; }
-        public virtual ICollection<Bookmark> Bookmarks { get; set; }
     }
 }
-

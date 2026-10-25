@@ -7,20 +7,28 @@ namespace RMS.Core.Entities
     [Table("Notifications")]
     public class Notification
     {
+        public Notification()
+        {
+            IsRead = false;
+            CreatedAt = DateTime.Now;
+        }
+
         [Key]
-        [StringLength(128)]
-        public string NotificationId { get; set; }
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
+
+        public int UserId { get; set; }
 
         [Required]
-        [StringLength(128)]
-        public string UserId { get; set; }
+        [MaxLength(255)]
+        public string Title { get; set; }
 
-        [StringLength(50)]
-        public string Type { get; set; }
-
+        [Required]
         public string Content { get; set; }
-        public bool? IsRead { get; set; }
-        public DateTime? CreatedAt { get; set; }
+
+        public bool IsRead { get; set; }
+
+        public DateTime CreatedAt { get; set; }
 
         [ForeignKey("UserId")]
         public virtual User User { get; set; }

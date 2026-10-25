@@ -1,0 +1,549 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using RMS.BLL.DTOs;
+using RMS.Core.Entities;
+using RMS.Core.Interfaces;
+
+namespace RMS.BLL.Services
+{
+    public class JobService : IJobService
+    {
+        private readonly IUnitOfWork _unitOfWork;
+
+        public JobService(IUnitOfWork unitOfWork)
+        {
+            _unitOfWork = unitOfWork;
+        }
+
+        public async Task<List<EmployerJobItemDto>> GetEmployerJobsAsync(int companyId, string statusFilter = null)
+        {
+            var jobs = _unitOfWork.Jobs.GetAll()
+                .Where(j => j.CompanyId == companyId && !j.IsDeleted)
+                .ToList();
+
+            if (!string.IsNullOrEmpty(statusFilter))
+            {
+                jobs = jobs.Where(j => j.Status.Equals(statusFilter, StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+
+            var jobIds = jobs.Select(j => j.Id).ToList();
+
+            // Load levels
+            var levels = _unitOfWork.Levels.GetAll().ToDictionary(l => l.Id, l => l.Name);
+
+            // Load Job Categories
+            var jobCategories = _unitOfWork.JobCategories.GetAll()
+                .Where(jc => jobIds.Contains(jc.JobId))
+                .ToList();
+            var allCategories = _unitOfWork.Categories.GetAll().ToDictionary(c => c.Id, c => c.Name);
+
+            // Load Job Locations
+            var jobLocations = _unitOfWork.JobLocations.GetAll()
+                .Where(jl => jobIds.Contains(jl.JobId))
+                .ToList();
+            var allLocations = _unitOfWork.Locations.GetAll().ToDictionary(l => l.Id, l => l.Name);
+
+            // Load applications count for metrics
+            var applications = _unitOfWork.Applications.GetAll()
+                .Where(a => jobIds.Contains(a.JobId) && !a.IsDeleted)
+                .ToList();
+
+            var result = new List<EmployerJobItemDto>();
+
+            foreach (var j in jobs)
+            {
+                var jCategories = jobCategories
+                    .Where(jc => jc.JobId == j.Id && allCategories.ContainsKey(jc.CategoryId))
+                    .Select(jc => allCategories[jc.CategoryId])
+                    .ToList();
+
+                var jLocations = jobLocations
+                    .Where(jl => jl.JobId == j.Id && allLocations.ContainsKey(jl.LocationId))
+                    .Select(jl => allLocations[jl.LocationId])
+                    .ToList();
+
+                var jApps = applications.Where(a => a.JobId == j.Id).ToList();
+
+                // Auto expire check
+                var effectiveStatus = j.Status;
+                if (j.Status == "PUBLISHED" && j.Deadline < DateTime.Today)
+                {
+                    effectiveStatus = "EXPIRED";
+                }
+
+                result.Add(new EmployerJobItemDto
+                {
+                    Id = j.Id,
+                    Title = j.Title,
+                    LevelName = j.LevelId.HasValue && levels.ContainsKey(j.LevelId.Value) ? levels[j.LevelId.Value] : "Tất cả cấp bậc",
+                    JobType = j.JobType,
+                    Deadline = j.Deadline,
+                    Status = effectiveStatus,
+                    CreatedAt = j.CreatedAt,
+                    SalaryMin = j.SalaryMin,
+                    SalaryMax = j.SalaryMax,
+                    IsSalaryAgreement = j.IsSalaryAgreement,
+                    TotalApplicants = jApps.Count,
+                    PendingCount = jApps.Count(a => a.Status == "PENDING"),
+                    ViewedCount = jApps.Count(a => a.Status == "VIEWED"),
+                    InterviewCount = jApps.Count(a => a.Status == "INTERVIEW"),
+                    RejectedCount = jApps.Count(a => a.Status == "REJECTED"),
+                    Categories = jCategories,
+                    Locations = jLocations
+                });
+            }
+
+            return result.OrderByDescending(j => j.CreatedAt).ToList();
+        }
+
+        public async Task<JobDetailDto> GetJobDetailForEditAsync(int jobId, int companyId)
+        {
+            var job = _unitOfWork.Jobs.GetById(jobId);
+            if (job == null || job.IsDeleted || job.CompanyId != companyId)
+            {
+                return null;
+            }
+
+            var catIds = _unitOfWork.JobCategories.GetAll()
+                .Where(jc => jc.JobId == job.Id)
+                .Select(jc => jc.CategoryId)
+                .ToList();
+
+            var locIds = _unitOfWork.JobLocations.GetAll()
+                .Where(jl => jl.JobId == job.Id)
+                .Select(jl => jl.LocationId)
+                .ToList();
+
+            return new JobDetailDto
+            {
+                Id = job.Id,
+                CompanyId = job.CompanyId,
+                Title = job.Title,
+                LevelId = job.LevelId,
+                JobType = job.JobType,
+                Quantity = job.Quantity,
+                Deadline = job.Deadline,
+                SalaryMin = job.SalaryMin,
+                SalaryMax = job.SalaryMax,
+                IsSalaryAgreement = job.IsSalaryAgreement,
+                JobDescription = job.JobDescription,
+                Benefits = job.Benefits,
+                Status = job.Status,
+                CategoryIds = catIds,
+                LocationIds = locIds,
+                CreatedAt = job.CreatedAt
+            };
+        }
+
+        public async Task<ServiceResultDto> CreateJobAsync(CreateJobDto dto, int companyId, int userId)
+        {
+            var role = GetMemberRole(companyId, userId);
+            if (string.IsNullOrEmpty(role))
+            {
+                return new ServiceResultDto
+                {
+                    Success = false,
+                    Message = "Tài khoản của bạn chưa được liên kết với công ty này."
+                };
+            }
+
+            if (dto.Deadline.Date < DateTime.Today)
+            {
+                return new ServiceResultDto
+                {
+                    Success = false,
+                    Message = "Hạn nộp hồ sơ phải từ ngày hôm nay trở đi."
+                };
+            }
+
+            if (!dto.IsSalaryAgreement)
+            {
+                if (dto.SalaryMin.HasValue && dto.SalaryMax.HasValue && dto.SalaryMin > dto.SalaryMax)
+                {
+                    return new ServiceResultDto
+                    {
+                        Success = false,
+                        Message = "Mức lương tối thiểu không được lớn hơn mức lương tối đa."
+                    };
+                }
+            }
+
+            var job = new Job
+            {
+                CompanyId = companyId,
+                Title = dto.Title.Trim(),
+                LevelId = dto.LevelId,
+                JobType = dto.JobType,
+                Quantity = dto.Quantity > 0 ? dto.Quantity : 1,
+                Deadline = dto.Deadline.Date,
+                SalaryMin = dto.IsSalaryAgreement ? null : dto.SalaryMin,
+                SalaryMax = dto.IsSalaryAgreement ? null : dto.SalaryMax,
+                IsSalaryAgreement = dto.IsSalaryAgreement,
+                JobDescription = dto.JobDescription,
+                Benefits = dto.Benefits,
+                Status = "PUBLISHED",
+                IsDeleted = false,
+                CreatedAt = DateTime.Now,
+                UpdatedAt = DateTime.Now
+            };
+
+            _unitOfWork.Jobs.Add(job);
+            _unitOfWork.Complete();
+
+            // Add categories
+            if (dto.CategoryIds != null)
+            {
+                foreach (var catId in dto.CategoryIds)
+                {
+                    _unitOfWork.JobCategories.Add(new JobCategory { JobId = job.Id, CategoryId = catId });
+                }
+            }
+
+            // Add locations
+            if (dto.LocationIds != null)
+            {
+                foreach (var locId in dto.LocationIds)
+                {
+                    _unitOfWork.JobLocations.Add(new JobLocation { JobId = job.Id, LocationId = locId });
+                }
+            }
+
+            _unitOfWork.Complete();
+
+            return new ServiceResultDto
+            {
+                Success = true,
+                Message = "Đăng tin tuyển dụng thành công!",
+                Data = job.Id
+            };
+        }
+
+        public async Task<ServiceResultDto> UpdateJobAsync(UpdateJobDto dto, int companyId, int userId)
+        {
+            var role = GetMemberRole(companyId, userId);
+            if (string.IsNullOrEmpty(role))
+            {
+                return new ServiceResultDto
+                {
+                    Success = false,
+                    Message = "Tài khoản của bạn chưa được liên kết với công ty này."
+                };
+            }
+
+            var job = _unitOfWork.Jobs.GetById(dto.Id);
+            if (job == null || job.IsDeleted || job.CompanyId != companyId)
+            {
+                return new ServiceResultDto { Success = false, Message = "Không tìm thấy tin tuyển dụng." };
+            }
+
+            if (!dto.IsSalaryAgreement)
+            {
+                if (dto.SalaryMin.HasValue && dto.SalaryMax.HasValue && dto.SalaryMin > dto.SalaryMax)
+                {
+                    return new ServiceResultDto
+                    {
+                        Success = false,
+                        Message = "Mức lương tối thiểu không được lớn hơn mức lương tối đa."
+                    };
+                }
+            }
+
+            job.Title = dto.Title.Trim();
+            job.LevelId = dto.LevelId;
+            job.JobType = dto.JobType;
+            job.Quantity = dto.Quantity > 0 ? dto.Quantity : 1;
+            job.Deadline = dto.Deadline.Date;
+            job.SalaryMin = dto.IsSalaryAgreement ? null : dto.SalaryMin;
+            job.SalaryMax = dto.IsSalaryAgreement ? null : dto.SalaryMax;
+            job.IsSalaryAgreement = dto.IsSalaryAgreement;
+            job.JobDescription = dto.JobDescription;
+            job.Benefits = dto.Benefits;
+            job.UpdatedAt = DateTime.Now;
+
+            // Update categories
+            var existingCats = _unitOfWork.JobCategories.GetAll().Where(jc => jc.JobId == job.Id).ToList();
+            foreach (var c in existingCats) _unitOfWork.JobCategories.Remove(c);
+            if (dto.CategoryIds != null)
+            {
+                foreach (var catId in dto.CategoryIds)
+                {
+                    _unitOfWork.JobCategories.Add(new JobCategory { JobId = job.Id, CategoryId = catId });
+                }
+            }
+
+            // Update locations
+            var existingLocs = _unitOfWork.JobLocations.GetAll().Where(jl => jl.JobId == job.Id).ToList();
+            foreach (var l in existingLocs) _unitOfWork.JobLocations.Remove(l);
+            if (dto.LocationIds != null)
+            {
+                foreach (var locId in dto.LocationIds)
+                {
+                    _unitOfWork.JobLocations.Add(new JobLocation { JobId = job.Id, LocationId = locId });
+                }
+            }
+
+            _unitOfWork.Jobs.Update(job);
+            _unitOfWork.Complete();
+
+            return new ServiceResultDto
+            {
+                Success = true,
+                Message = "Cập nhật tin tuyển dụng thành công!"
+            };
+        }
+
+        public async Task<ServiceResultDto> ChangeJobStatusAsync(int jobId, string newStatus, int companyId, int userId)
+        {
+            var role = GetMemberRole(companyId, userId);
+            if (string.IsNullOrEmpty(role))
+            {
+                return new ServiceResultDto
+                {
+                    Success = false,
+                    Message = "Tài khoản của bạn chưa được liên kết với công ty này."
+                };
+            }
+
+            var job = _unitOfWork.Jobs.GetById(jobId);
+            if (job == null || job.IsDeleted || job.CompanyId != companyId)
+            {
+                return new ServiceResultDto { Success = false, Message = "Không tìm thấy tin tuyển dụng." };
+            }
+
+            var normalizedStatus = (newStatus ?? string.Empty).Trim().ToUpper();
+            if (normalizedStatus != "PUBLISHED" && normalizedStatus != "CLOSED")
+            {
+                return new ServiceResultDto { Success = false, Message = "Trạng thái không hợp lệ." };
+            }
+
+            if (normalizedStatus == "PUBLISHED" && job.Deadline.Date < DateTime.Today)
+            {
+                return new ServiceResultDto
+                {
+                    Success = false,
+                    Message = "Hạn nộp hồ sơ của tin tuyển dụng đã qua. Vui lòng gia hạn thêm ngày trước khi mở lại tin."
+                };
+            }
+
+            job.Status = normalizedStatus;
+            job.UpdatedAt = DateTime.Now;
+            _unitOfWork.Jobs.Update(job);
+            _unitOfWork.Complete();
+
+            var statusMsg = normalizedStatus == "PUBLISHED" ? "Mở lại tin tuyển dụng thành công!" : "Đã đóng tin tuyển dụng thành công.";
+            return new ServiceResultDto { Success = true, Message = statusMsg };
+        }
+
+        public async Task<ServiceResultDto> DeleteJobAsync(int jobId, int companyId, int userId)
+        {
+            var role = GetMemberRole(companyId, userId);
+            if (role != "ADMIN")
+            {
+                return new ServiceResultDto
+                {
+                    Success = false,
+                    Message = "Chỉ Quản trị viên (ADMIN) mới có quyền xóa tin tuyển dụng."
+                };
+            }
+
+            var job = _unitOfWork.Jobs.GetById(jobId);
+            if (job == null || job.IsDeleted || job.CompanyId != companyId)
+            {
+                return new ServiceResultDto { Success = false, Message = "Không tìm thấy tin tuyển dụng." };
+            }
+
+            job.IsDeleted = true;
+            job.UpdatedAt = DateTime.Now;
+            _unitOfWork.Jobs.Update(job);
+            _unitOfWork.Complete();
+
+            return new ServiceResultDto { Success = true, Message = "Đã xóa tin tuyển dụng thành công." };
+        }
+
+        public async Task<List<JobDetailDto>> SearchPublicJobsAsync(JobFilterDto filter)
+        {
+            var jobs = _unitOfWork.Jobs.GetAll()
+                .Where(j => !j.IsDeleted && j.Status == "PUBLISHED" && j.Deadline >= DateTime.Today)
+                .ToList();
+
+            var companies = _unitOfWork.Companies.GetAll().ToDictionary(c => c.Id);
+            var levels = _unitOfWork.Levels.GetAll().ToDictionary(l => l.Id, l => l.Name);
+
+            var jobIds = jobs.Select(j => j.Id).ToList();
+            var jobCategories = _unitOfWork.JobCategories.GetAll().Where(jc => jobIds.Contains(jc.JobId)).ToList();
+            var allCategories = _unitOfWork.Categories.GetAll().ToDictionary(c => c.Id, c => c.Name);
+
+            var jobLocations = _unitOfWork.JobLocations.GetAll().Where(jl => jobIds.Contains(jl.JobId)).ToList();
+            var allLocations = _unitOfWork.Locations.GetAll().ToDictionary(l => l.Id, l => l.Name);
+
+            // Filtering
+            if (!string.IsNullOrWhiteSpace(filter.Keyword))
+            {
+                var kw = filter.Keyword.Trim().ToLower();
+                jobs = jobs.Where(j =>
+                    j.Title.ToLower().Contains(kw) ||
+                    (companies.ContainsKey(j.CompanyId) && companies[j.CompanyId].CompanyName.ToLower().Contains(kw)) ||
+                    j.JobDescription.ToLower().Contains(kw)
+                ).ToList();
+            }
+
+            if (filter.CategoryId.HasValue)
+            {
+                var matchingJobIds = jobCategories
+                    .Where(jc => jc.CategoryId == filter.CategoryId.Value)
+                    .Select(jc => jc.JobId)
+                    .ToHashSet();
+                jobs = jobs.Where(j => matchingJobIds.Contains(j.Id)).ToList();
+            }
+
+            if (filter.LocationId.HasValue)
+            {
+                var matchingJobIds = jobLocations
+                    .Where(jl => jl.LocationId == filter.LocationId.Value)
+                    .Select(jl => jl.JobId)
+                    .ToHashSet();
+                jobs = jobs.Where(j => matchingJobIds.Contains(j.Id)).ToList();
+            }
+
+            if (filter.LevelId.HasValue)
+            {
+                jobs = jobs.Where(j => j.LevelId == filter.LevelId.Value).ToList();
+            }
+
+            if (!string.IsNullOrWhiteSpace(filter.JobType))
+            {
+                jobs = jobs.Where(j => j.JobType.Equals(filter.JobType, StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+
+            // Pagination
+            var pagedJobs = jobs
+                .OrderByDescending(j => j.CreatedAt)
+                .Skip((filter.Page - 1) * filter.PageSize)
+                .Take(filter.PageSize)
+                .ToList();
+
+            var result = new List<JobDetailDto>();
+
+            foreach (var j in pagedJobs)
+            {
+                companies.TryGetValue(j.CompanyId, out var comp);
+
+                var jCats = jobCategories
+                    .Where(jc => jc.JobId == j.Id && allCategories.ContainsKey(jc.CategoryId))
+                    .Select(jc => allCategories[jc.CategoryId])
+                    .ToList();
+
+                var jLocs = jobLocations
+                    .Where(jl => jl.JobId == j.Id && allLocations.ContainsKey(jl.LocationId))
+                    .Select(jl => allLocations[jl.LocationId])
+                    .ToList();
+
+                result.Add(new JobDetailDto
+                {
+                    Id = j.Id,
+                    CompanyId = j.CompanyId,
+                    CompanyName = comp?.CompanyName ?? "Doanh nghiệp",
+                    CompanyLogoUrl = comp?.LogoUrl ?? "/images/default-company.png",
+                    CompanyAddress = comp?.Address,
+                    Title = j.Title,
+                    LevelId = j.LevelId,
+                    LevelName = j.LevelId.HasValue && levels.ContainsKey(j.LevelId.Value) ? levels[j.LevelId.Value] : "Mọi cấp bậc",
+                    JobType = j.JobType,
+                    Quantity = j.Quantity,
+                    Deadline = j.Deadline,
+                    SalaryMin = j.SalaryMin,
+                    SalaryMax = j.SalaryMax,
+                    IsSalaryAgreement = j.IsSalaryAgreement,
+                    JobDescription = j.JobDescription,
+                    Benefits = j.Benefits,
+                    Status = j.Status,
+                    CreatedAt = j.CreatedAt,
+                    Categories = jCats,
+                    Locations = jLocs
+                });
+            }
+
+            return result;
+        }
+
+        public async Task<JobDetailDto> GetPublicJobDetailAsync(int jobId, int? candidateUserId = null)
+        {
+            var job = _unitOfWork.Jobs.GetById(jobId);
+            if (job == null || job.IsDeleted)
+            {
+                return null;
+            }
+
+            var company = _unitOfWork.Companies.GetById(job.CompanyId);
+            var levels = _unitOfWork.Levels.GetAll().ToDictionary(l => l.Id, l => l.Name);
+
+            var catIds = _unitOfWork.JobCategories.GetAll().Where(jc => jc.JobId == job.Id).Select(jc => jc.CategoryId).ToList();
+            var allCats = _unitOfWork.Categories.GetAll().ToDictionary(c => c.Id, c => c.Name);
+            var categories = catIds.Where(id => allCats.ContainsKey(id)).Select(id => allCats[id]).ToList();
+
+            var locIds = _unitOfWork.JobLocations.GetAll().Where(jl => jl.JobId == job.Id).Select(jl => jl.LocationId).ToList();
+            var allLocs = _unitOfWork.Locations.GetAll().ToDictionary(l => l.Id, l => l.Name);
+            var locations = locIds.Where(id => allLocs.ContainsKey(id)).Select(id => allLocs[id]).ToList();
+
+            var totalApplicants = _unitOfWork.Applications.GetAll().Count(a => a.JobId == job.Id && !a.IsDeleted);
+
+            bool isSaved = false;
+            bool hasApplied = false;
+            string applicationStatus = null;
+
+            if (candidateUserId.HasValue)
+            {
+                var candidate = _unitOfWork.Candidates.GetAll().FirstOrDefault(c => c.UserId == candidateUserId.Value && !c.IsDeleted);
+                if (candidate != null)
+                {
+                    isSaved = _unitOfWork.SavedJobs.GetAll().Any(s => s.CandidateId == candidate.Id && s.JobId == job.Id);
+                    var application = _unitOfWork.Applications.GetAll().FirstOrDefault(a => a.CandidateId == candidate.Id && a.JobId == job.Id && !a.IsDeleted);
+                    if (application != null)
+                    {
+                        hasApplied = true;
+                        applicationStatus = application.Status;
+                    }
+                }
+            }
+
+            return new JobDetailDto
+            {
+                Id = job.Id,
+                CompanyId = job.CompanyId,
+                CompanyName = company?.CompanyName ?? "Doanh nghiệp",
+                CompanyLogoUrl = company?.LogoUrl ?? "/images/default-company.png",
+                CompanyAddress = company?.Address,
+                CompanyWebsite = company?.Website,
+                Title = job.Title,
+                LevelId = job.LevelId,
+                LevelName = job.LevelId.HasValue && levels.ContainsKey(job.LevelId.Value) ? levels[job.LevelId.Value] : "Mọi cấp bậc",
+                JobType = job.JobType,
+                Quantity = job.Quantity,
+                Deadline = job.Deadline,
+                SalaryMin = job.SalaryMin,
+                SalaryMax = job.SalaryMax,
+                IsSalaryAgreement = job.IsSalaryAgreement,
+                JobDescription = job.JobDescription,
+                Benefits = job.Benefits,
+                Status = job.Status,
+                CreatedAt = job.CreatedAt,
+                UpdatedAt = job.UpdatedAt,
+                Categories = categories,
+                Locations = locations,
+                TotalApplicants = totalApplicants,
+                IsSaved = isSaved,
+                HasApplied = hasApplied,
+                ApplicationStatus = applicationStatus
+            };
+        }
+
+        private string GetMemberRole(int companyId, int userId)
+        {
+            var membership = _unitOfWork.CompanyMembers.GetAll()
+                .FirstOrDefault(m => m.CompanyId == companyId && m.UserId == userId);
+            return membership?.CompanyRole;
+        }
+    }
+}

@@ -13,28 +13,29 @@ namespace RMS.BLL.Services
             _unitOfWork = unitOfWork;
         }
 
-        // H�m n�y s? du?c Hangfire ho?c Quartz.NET g?i d?nh k? l�c 00:00 m?i ng�y
+        // Hàm này sẽ được Hangfire hoặc BackgroundService gọi định kỳ lúc 00:00 mỗi ngày
         public void ExpireOutdatedJobs()
         {
             // BR-S01: Auto-expire job khi qua Deadline
             var today = DateTime.Now.Date;
             
-            // T�m t?t c? c�ng vi?c dang m? (Published) nhung d� qu� h?n
+            // Tìm tất cả công việc đang mở (PUBLISHED) nhưng đã quá hạn
             var expiredJobs = _unitOfWork.Jobs.Find(j => 
-                j.Status == "Published" && 
-                j.Deadline.HasValue && 
-                j.Deadline.Value < today
+                j.Status == "PUBLISHED" && 
+                !j.IsDeleted &&
+                j.Deadline < today
             ).ToList();
 
             if (expiredJobs.Any())
             {
                 foreach (var job in expiredJobs)
                 {
-                    job.Status = "Expired";
+                    job.Status = "EXPIRED";
+                    job.UpdatedAt = DateTime.Now;
                     _unitOfWork.Jobs.Update(job);
                 }
 
-                // Luu t?t c? thay d?i c�ng 1 l�c (Transaction)
+                // Lưu tất cả thay đổi cùng 1 lúc (Transaction)
                 _unitOfWork.Complete();
             }
         }

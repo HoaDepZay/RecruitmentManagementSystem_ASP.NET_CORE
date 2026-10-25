@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
@@ -7,46 +8,52 @@ namespace RMS.Core.Entities
     [Table("Companies")]
     public class Company
     {
+        public Company()
+        {
+            Status = "PENDING";
+            IsDeleted = false;
+            CreatedAt = DateTime.Now;
+            UpdatedAt = DateTime.Now;
+            CompanyMembers = new HashSet<CompanyMember>();
+            Jobs = new HashSet<Job>();
+        }
+
         [Key]
-        [StringLength(128)]
-        public string CompanyId { get; set; }
+        [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        public int Id { get; set; }
 
         [Required]
-        [StringLength(128)]
-        public string UserId { get; set; }
+        [MaxLength(255)]
+        public string CompanyName { get; set; }
 
         [Required]
-        [StringLength(255)]
-        public string Name { get; set; }
-
-        [StringLength(100)]
+        [MaxLength(50)]
         public string TaxCode { get; set; }
 
+        [Required]
+        [MaxLength(500)]
         public string Address { get; set; }
-        
-        [StringLength(255)]
+
+        [MaxLength(255)]
         public string Website { get; set; }
-        
+
+        [MaxLength(500)]
         public string LogoUrl { get; set; }
-        public string LicenseUrl { get; set; }
-        
-        [StringLength(50)]
-        public string ApprovalStatus { get; set; }
 
-        public string Description { get; set; }
-        
-        [StringLength(100)]
-        public string CompanySize { get; set; }
-        
-        [StringLength(128)]
-        public string IndustryId { get; set; }
+        [Required]
+        [MaxLength(500)]
+        public string BusinessLicenseUrl { get; set; }
 
-        [ForeignKey("UserId")]
-        public virtual User User { get; set; }
+        [MaxLength(20)]
+        public string Status { get; set; } // 'PENDING', 'APPROVED', 'REJECTED', 'BLOCKED'
 
-        [ForeignKey("IndustryId")]
-        public virtual Industry Industry { get; set; }
+        public bool IsDeleted { get; set; }
 
+        public DateTime CreatedAt { get; set; }
+
+        public DateTime UpdatedAt { get; set; }
+
+        public virtual ICollection<CompanyMember> CompanyMembers { get; set; }
         public virtual ICollection<Job> Jobs { get; set; }
     }
 }

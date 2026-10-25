@@ -1,4 +1,7 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Security.Claims;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc;
+using RMS.BLL.DTOs;
 using RMS.BLL.Services;
 
 namespace RMS.Web.Areas.Employer.Controllers
@@ -16,31 +19,29 @@ namespace RMS.Web.Areas.Employer.Controllers
         }
 
         [HttpGet]
-        public ActionResult CreateJob()
+        public IActionResult CreateJob()
         {
-            // BR-E01: Ki?m tra xem công ty dã du?c duy?t chua tru?c khi cho phép vào form dang tin
-            string companyId = "mock-company-id"; // L?y t? User context th?c t?
-            
-            if (!_companyService.CanPostJob(companyId, out string errorMsg))
-            {
-                TempData["Error"] = errorMsg;
-                return RedirectToAction("Dashboard");
-            }
-
-            return View();
+            return RedirectToAction("Create", "Job");
         }
 
         [HttpPost]
-        public ActionResult ChangeApplicationStatus(string applicationId, string status)
+        public async Task<IActionResult> ChangeApplicationStatus(int applicationId, string status, string note = "")
         {
-            // Ví d?: Ð?i t? PENDING sang VIEWED ho?c INTERVIEW
-            if (_applicationService.UpdateStatus(applicationId, status))
+            var companyIdStr = User.FindFirst("CompanyId")?.Value;
+            int.TryParse(companyIdStr, out int companyId);
+            var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            int.TryParse(userIdStr, out int userId);
+
+            var dto = new UpdateApplicationStatusDto
             {
-                // TODO: G?i Email và Push SignalR cho Candidate
-                return Json(new { success = true });
-            }
-            return Json(new { success = false });
+                ApplicationId = applicationId,
+                NewStatus = status,
+                Note = note,
+                SendEmail = true
+            };
+
+            var result = await _applicationService.UpdateApplicationStatusAsync(dto, companyId, userId);
+            return Json(new { success = result.Success, message = result.Message });
         }
     }
 }
-

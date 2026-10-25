@@ -1,0 +1,581 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
+using RMS.BLL.DTOs;
+using RMS.Core.Interfaces;
+using RMS.Core.Entities;
+using System.IdentityModel.Tokens.Jwt;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
+using System.Security.Cryptography;
+using System.Security.Claims;
+using BCrypt.Net;
+
+namespace RMS.BLL.Services
+{
+    public class AuthService : IAuthService
+    {
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly IConfiguration _configuration;
+        private readonly IEmailService _emailService;
+
+        public AuthService(IUnitOfWork unitOfWork, IConfiguration configuration, IEmailService emailService)
+        {
+            _unitOfWork = unitOfWork;
+            _configuration = configuration;
+            _emailService = emailService;
+        }
+
+        private bool VerifyPassword(string inputPassword, string storedHash)
+        {
+            if (string.IsNullOrEmpty(storedHash) || string.IsNullOrEmpty(inputPassword)) return false;
+            try
+            {
+                if (storedHash.StartsWith("$2") && BCrypt.Net.BCrypt.Verify(inputPassword, storedHash))
+                    return true;
+            }
+            catch { }
+            return storedHash == inputPassword;
+        }
+
+        private bool ValidatePasswordComplexity(string password, out string errorMessage)
+        {
+            if (string.IsNullOrWhiteSpace(password) || password.Length < 6)
+            {
+                errorMessage = "Mật khẩu phải có tối thiểu 6 ký tự.";
+                return false;
+            }
+
+            if (!password.Any(char.IsUpper))
+            {
+                errorMessage = "Mật khẩu phải chứa ít nhất 1 ký tự viết hoa (A-Z).";
+                return false;
+            }
+
+            if (!password.Any(ch => !char.IsLetterOrDigit(ch)))
+            {
+                errorMessage = "Mật khẩu phải chứa ít nhất 1 ký tự đặc biệt (ví dụ: !@#$%^&*...).";
+                return false;
+            }
+
+            errorMessage = string.Empty;
+            return true;
+        }
+
+        public async Task<AuthResultDto> LoginAsync(LoginDto dto)
+        {
+            var user = _unitOfWork.Users.GetAll().FirstOrDefault(u => u.Email.ToLower() == dto.Email.Trim().ToLower() && !u.IsDeleted);
+            if (user == null || !VerifyPassword(dto.Password, user.PasswordHash))
+            {
+                return new AuthResultDto { Success = false, Message = "Email hoặc mật khẩu không chính xác." };
+            }
+
+            // Tự động nâng cấp hash sang BCrypt nếu mật khẩu cũ đang lưu dạng plain text
+            if (!user.PasswordHash.StartsWith("$2"))
+            {
+                user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
+                _unitOfWork.Users.Update(user);
+                _unitOfWork.Complete();
+            }
+
+            // Kiểm tra xác thực email
+            if (!user.IsEmailVerified)
+            {
+                return new AuthResultDto 
+                { 
+                    Success = false, 
+                    Message = "Tài khoản của bạn chưa xác thực email. Vui lòng hoàn tất bước xác thực OTP khi đăng ký." 
+                };
+            }
+
+            if (user.Status != "ACTIVE")
+            {
+                return new AuthResultDto { Success = false, Message = "Tài khoản của bạn đang bị khóa hoặc chưa kích hoạt." };
+            }
+
+            var jti = Guid.NewGuid().ToString();
+            var accessToken = GenerateAccessToken(user, jti);
+            var refreshToken = GenerateRefreshToken();
+
+            var userRefreshToken = new UserRefreshToken
+            {
+                UserId = user.Id,
+                Token = refreshToken,
+                JwtId = jti,
+                ExpiredAt = DateTime.UtcNow.AddDays(7),
+                IsRevoked = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _unitOfWork.UserRefreshTokens.Add(userRefreshToken);
+            _unitOfWork.Complete();
+
+            return new AuthResultDto
+            {
+                Success = true,
+                Message = "Đăng nhập thành công.",
+                AccessToken = accessToken,
+                RefreshToken = refreshToken,
+                RequireOtp = false,
+                UserInfo = new { user.Id, user.Email, user.Role }
+            };
+        }
+
+        public async Task<AuthResultDto> VerifyLoginOtpAsync(VerifyOtpDto dto, string userAgent, string ipAddress)
+        {
+            var user = _unitOfWork.Users.GetAll().FirstOrDefault(u => u.Email.ToLower() == dto.Email.Trim().ToLower() && !u.IsDeleted);
+            if (user == null)
+            {
+                return new AuthResultDto { Success = false, Message = "Tài khoản không tồn tại." };
+            }
+
+            var validOtp = _unitOfWork.UserOtps.GetAll()
+                .Where(o => o.UserId == user.Id && o.OtpCode == dto.OtpCode && !o.IsUsed && o.ExpiredAt >= DateTime.UtcNow)
+                .OrderByDescending(o => o.CreatedAt)
+                .FirstOrDefault();
+
+            if (validOtp == null)
+            {
+                return new AuthResultDto { Success = false, Message = "Mã OTP không chính xác hoặc đã hết hạn." };
+            }
+
+            validOtp.IsUsed = true;
+            _unitOfWork.UserOtps.Update(validOtp);
+
+            var jti = Guid.NewGuid().ToString();
+            var accessToken = GenerateAccessToken(user, jti);
+            var refreshToken = GenerateRefreshToken();
+
+            var userRefreshToken = new UserRefreshToken
+            {
+                UserId = user.Id,
+                Token = refreshToken,
+                JwtId = jti,
+                ExpiredAt = DateTime.UtcNow.AddDays(7),
+                IsRevoked = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _unitOfWork.UserRefreshTokens.Add(userRefreshToken);
+            _unitOfWork.Complete();
+
+            return new AuthResultDto
+            {
+                Success = true,
+                AccessToken = accessToken,
+                RefreshToken = refreshToken,
+                UserInfo = new { user.Id, user.Email, user.Role }
+            };
+        }
+
+        public async Task<AuthResultDto> RegisterAsync(RegisterDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.Password))
+            {
+                return new AuthResultDto { Success = false, Message = "Email và mật khẩu không được để trống." };
+            }
+
+            if (!ValidatePasswordComplexity(dto.Password, out string passwordValidationError))
+            {
+                return new AuthResultDto { Success = false, Message = passwordValidationError };
+            }
+
+            var normalizedEmail = dto.Email.Trim().ToLower();
+            var existingUser = _unitOfWork.Users.GetAll().FirstOrDefault(u => u.Email.ToLower() == normalizedEmail && !u.IsDeleted);
+
+            if (existingUser != null)
+            {
+                if (existingUser.IsEmailVerified)
+                {
+                    return new AuthResultDto { Success = false, Message = "Email này đã được sử dụng." };
+                }
+            }
+
+            var normalizedRole = (dto.Role ?? "CANDIDATE").Trim().ToUpper();
+            if (normalizedRole != "CANDIDATE" && normalizedRole != "EMPLOYER" && normalizedRole != "ADMIN")
+            {
+                normalizedRole = "CANDIDATE";
+            }
+
+            // Băm mật khẩu an toàn bằng BCrypt
+            var hashedPassword = BCrypt.Net.BCrypt.HashPassword(dto.Password);
+
+            User user;
+            if (existingUser != null)
+            {
+                user = existingUser;
+                user.PasswordHash = hashedPassword;
+                user.Role = normalizedRole;
+                user.UpdatedAt = DateTime.Now;
+                _unitOfWork.Users.Update(user);
+            }
+            else
+            {
+                user = new User
+                {
+                    Email = normalizedEmail,
+                    PasswordHash = hashedPassword,
+                    Role = normalizedRole,
+                    IsEmailVerified = false, // Cần xác thực OTP
+                    Status = "INACTIVE",     // Chờ xác thực email mới kích hoạt
+                    IsDeleted = false,
+                    CreatedAt = DateTime.Now,
+                    UpdatedAt = DateTime.Now
+                };
+                _unitOfWork.Users.Add(user);
+                _unitOfWork.Complete();
+
+                if (normalizedRole == "CANDIDATE")
+                {
+                    var candidate = new Candidate
+                    {
+                        UserId = user.Id,
+                        FullName = string.IsNullOrWhiteSpace(dto.FullName) ? normalizedEmail.Split('@')[0] : dto.FullName,
+                        Phone = dto.Phone,
+                        JobSearchStatus = true,
+                        IsDeleted = false,
+                        CreatedAt = DateTime.Now,
+                        UpdatedAt = DateTime.Now
+                    };
+                    _unitOfWork.Candidates.Add(candidate);
+                }
+                else if (normalizedRole == "EMPLOYER")
+                {
+                    var company = new Company
+                    {
+                        CompanyName = string.IsNullOrWhiteSpace(dto.CompanyName) ? "Doanh nghiệp mới" : dto.CompanyName,
+                        TaxCode = string.IsNullOrWhiteSpace(dto.TaxCode) ? "TAX-" + Guid.NewGuid().ToString().Substring(0, 8) : dto.TaxCode,
+                        Address = string.IsNullOrWhiteSpace(dto.Address) ? "Việt Nam" : dto.Address,
+                        Website = dto.Website,
+                        BusinessLicenseUrl = string.IsNullOrWhiteSpace(dto.BusinessLicenseUrl) ? "/uploads/licenses/pending.pdf" : dto.BusinessLicenseUrl,
+                        Status = "PENDING", // Doanh nghiệp cần Admin phê duyệt
+                        IsDeleted = false,
+                        CreatedAt = DateTime.Now,
+                        UpdatedAt = DateTime.Now
+                    };
+                    _unitOfWork.Companies.Add(company);
+                    _unitOfWork.Complete();
+
+                    var member = new CompanyMember
+                    {
+                        CompanyId = company.Id,
+                        UserId = user.Id,
+                        CompanyRole = "ADMIN",
+                        JoinedAt = DateTime.Now
+                    };
+                    _unitOfWork.CompanyMembers.Add(member);
+                }
+            }
+
+            // Sinh mã OTP xác thực email (hạn 10 phút)
+            var otp = new Random().Next(100000, 999999).ToString();
+            var userOtp = new UserOtp
+            {
+                UserId = user.Id,
+                OtpCode = otp,
+                OtpType = "VERIFY_EMAIL",
+                ExpiredAt = DateTime.UtcNow.AddMinutes(10),
+                IsUsed = false,
+                CreatedAt = DateTime.UtcNow
+            };
+            _unitOfWork.UserOtps.Add(userOtp);
+            _unitOfWork.Complete();
+
+            // Gửi email OTP đăng ký
+            var roleTitle = normalizedRole == "EMPLOYER" ? "Nhà tuyển dụng" : "Ứng viên";
+            var subject = $"Mã xác thực OTP đăng ký tài khoản {roleTitle} - RMS";
+            var body = $@"
+                <div style='font-family:Arial,sans-serif;line-height:1.6;color:#333;max-width:550px;margin:0 auto;padding:20px;border:1px solid #e5e7eb;rounded:12px;'>
+                    <h2 style='color:#2563eb;'>Chào mừng bạn gia nhập hệ thống RMS!</h2>
+                    <p>Bạn đang đăng ký tài khoản vai trò: <b>{roleTitle}</b> với email: <b>{user.Email}</b>.</p>
+                    <p>Mã xác thực OTP của bạn là:</p>
+                    <div style='background-color:#eff6ff;padding:15px;text-align:center;font-size:28px;font-weight:bold;letter-spacing:6px;color:#1d4ed8;border-radius:8px;margin:20px 0;'>
+                        {otp}
+                    </div>
+                    <p style='color:#6b7280;font-size:13px;'>Mã OTP này có hiệu lực trong <b>10 phút</b>. Vui lòng nhập mã trên trang đăng ký để hoàn tất kích hoạt tài khoản.</p>
+                </div>";
+
+            await _emailService.SendEmailAsync(user.Email, subject, body);
+
+            return new AuthResultDto
+            {
+                Success = true,
+                RequireOtp = true,
+                Message = "Mã xác thực OTP đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư để hoàn tất kích hoạt tài khoản.",
+                UserInfo = new { user.Id, user.Email, user.Role }
+            };
+        }
+
+        public async Task<AuthResultDto> VerifyRegisterOtpAsync(VerifyOtpDto dto)
+        {
+            var user = _unitOfWork.Users.GetAll().FirstOrDefault(u => u.Email.ToLower() == dto.Email.Trim().ToLower() && !u.IsDeleted);
+            if (user == null)
+            {
+                return new AuthResultDto { Success = false, Message = "Tài khoản không tồn tại." };
+            }
+
+            var validOtp = _unitOfWork.UserOtps.GetAll()
+                .Where(o => o.UserId == user.Id && o.OtpCode == dto.OtpCode && o.OtpType == "VERIFY_EMAIL" && !o.IsUsed && o.ExpiredAt >= DateTime.UtcNow)
+                .OrderByDescending(o => o.CreatedAt)
+                .FirstOrDefault();
+
+            if (validOtp == null)
+            {
+                return new AuthResultDto { Success = false, Message = "Mã OTP không chính xác hoặc đã hết hạn." };
+            }
+
+            validOtp.IsUsed = true;
+            user.IsEmailVerified = true;
+            user.Status = "ACTIVE";
+            user.UpdatedAt = DateTime.Now;
+
+            _unitOfWork.UserOtps.Update(validOtp);
+            _unitOfWork.Users.Update(user);
+            _unitOfWork.Complete();
+
+            return new AuthResultDto
+            {
+                Success = true,
+                Message = user.Role == "EMPLOYER"
+                    ? "Xác thực email thành công! Hồ sơ doanh nghiệp đã được gửi đến Admin để phê duyệt. Bạn có thể đăng nhập."
+                    : "Xác thực email thành công! Tài khoản đã được kích hoạt, vui lòng đăng nhập.",
+                UserInfo = new { user.Id, user.Email, user.Role }
+            };
+        }
+
+        public async Task<AuthResultDto> RefreshTokenAsync(string refreshToken, string userAgent, string ipAddress)
+        {
+            if (string.IsNullOrEmpty(refreshToken))
+            {
+                return new AuthResultDto { Success = false, Message = "Refresh token không hợp lệ." };
+            }
+
+            var tokenRecord = _unitOfWork.UserRefreshTokens.GetAll().FirstOrDefault(t => t.Token == refreshToken);
+            if (tokenRecord == null || tokenRecord.IsRevoked || tokenRecord.ExpiredAt < DateTime.UtcNow)
+            {
+                return new AuthResultDto { Success = false, Message = "Phiên đăng nhập đã hết hạn hoặc bị thu hồi." };
+            }
+
+            tokenRecord.IsRevoked = true;
+            _unitOfWork.UserRefreshTokens.Update(tokenRecord);
+
+            var user = _unitOfWork.Users.GetById(tokenRecord.UserId);
+            if (user == null || user.Status != "ACTIVE" || user.IsDeleted)
+            {
+                return new AuthResultDto { Success = false, Message = "Tài khoản không hợp lệ." };
+            }
+
+            var newJti = Guid.NewGuid().ToString();
+            var newAccessToken = GenerateAccessToken(user, newJti);
+            var newRefreshToken = GenerateRefreshToken();
+
+            var newRefreshTokenRecord = new UserRefreshToken
+            {
+                UserId = user.Id,
+                Token = newRefreshToken,
+                JwtId = newJti,
+                ExpiredAt = DateTime.UtcNow.AddDays(7),
+                IsRevoked = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _unitOfWork.UserRefreshTokens.Add(newRefreshTokenRecord);
+            _unitOfWork.Complete();
+
+            return new AuthResultDto
+            {
+                Success = true,
+                AccessToken = newAccessToken,
+                RefreshToken = newRefreshToken,
+                UserInfo = new { user.Id, user.Email, user.Role }
+            };
+        }
+
+        public AuthResultDto Logout(string refreshToken)
+        {
+            if (!string.IsNullOrEmpty(refreshToken))
+            {
+                var tokenRecord = _unitOfWork.UserRefreshTokens.GetAll().FirstOrDefault(t => t.Token == refreshToken);
+                if (tokenRecord != null)
+                {
+                    tokenRecord.IsRevoked = true;
+                    _unitOfWork.UserRefreshTokens.Update(tokenRecord);
+                    _unitOfWork.Complete();
+                }
+            }
+            return new AuthResultDto { Success = true, Message = "Đăng xuất thành công." };
+        }
+
+        public async Task<AuthResultDto> ForgotPasswordAsync(ForgotPasswordDto dto)
+        {
+            var user = _unitOfWork.Users.GetAll().FirstOrDefault(u => u.Email.ToLower() == dto.Email.Trim().ToLower() && !u.IsDeleted);
+            if (user == null)
+            {
+                return new AuthResultDto { Success = true, Message = "Nếu email tồn tại trong hệ thống, mã OTP đã được gửi." };
+            }
+
+            var otp = new Random().Next(100000, 999999).ToString();
+            var userOtp = new UserOtp
+            {
+                UserId = user.Id,
+                OtpCode = otp,
+                OtpType = "FORGOT_PASSWORD",
+                ExpiredAt = DateTime.UtcNow.AddMinutes(5),
+                IsUsed = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _unitOfWork.UserOtps.Add(userOtp);
+            _unitOfWork.Complete();
+
+            var subject = "Mã xác thực OTP - Khôi phục mật khẩu";
+            var body = $"<h3>Mã OTP đặt lại mật khẩu của bạn là: <b style='color:#2563eb;font-size:24px;'>{otp}</b></h3><p>Mã này có hiệu lực trong 5 phút. Vui lòng không chia sẻ cho bất kỳ ai.</p>";
+
+            await _emailService.SendEmailAsync(user.Email, subject, body);
+
+            return new AuthResultDto { Success = true, Message = "Nếu email tồn tại trong hệ thống, mã OTP đã được gửi." };
+        }
+
+        public AuthResultDto ResetPassword(ResetPasswordDto dto)
+        {
+            var user = _unitOfWork.Users.GetAll().FirstOrDefault(u => u.Email.ToLower() == dto.Email.Trim().ToLower() && !u.IsDeleted);
+            if (user == null)
+            {
+                return new AuthResultDto { Success = false, Message = "Mã OTP không hợp lệ hoặc đã hết hạn." };
+            }
+
+            var validOtp = _unitOfWork.UserOtps.GetAll()
+                .Where(o => o.UserId == user.Id && o.OtpCode == dto.OtpCode && o.OtpType == "FORGOT_PASSWORD" && !o.IsUsed && o.ExpiredAt >= DateTime.UtcNow)
+                .OrderByDescending(o => o.CreatedAt)
+                .FirstOrDefault();
+
+            if (validOtp == null)
+            {
+                return new AuthResultDto { Success = false, Message = "Mã OTP không hợp lệ hoặc đã hết hạn." };
+            }
+
+            validOtp.IsUsed = true;
+
+            if (!ValidatePasswordComplexity(dto.NewPassword, out string pwdError))
+            {
+                return new AuthResultDto { Success = false, Message = pwdError };
+            }
+
+            // Băm mật khẩu mới bằng BCrypt
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+            user.UpdatedAt = DateTime.Now;
+
+            _unitOfWork.UserOtps.Update(validOtp);
+            _unitOfWork.Users.Update(user);
+            _unitOfWork.Complete();
+
+            return new AuthResultDto { Success = true, Message = "Mật khẩu đã được đặt lại thành công." };
+        }
+
+        public async Task<AuthResultDto> RequestChangePasswordOtpAsync(int userId)
+        {
+            var user = _unitOfWork.Users.GetById(userId);
+            if (user == null || user.IsDeleted) return new AuthResultDto { Success = false, Message = "Tài khoản không tồn tại." };
+
+            var otp = new Random().Next(100000, 999999).ToString();
+            var userOtp = new UserOtp
+            {
+                UserId = user.Id,
+                OtpCode = otp,
+                OtpType = "VERIFY_EMAIL",
+                ExpiredAt = DateTime.UtcNow.AddMinutes(5),
+                IsUsed = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _unitOfWork.UserOtps.Add(userOtp);
+            _unitOfWork.Complete();
+
+            var subject = "Mã xác thực OTP - Đổi mật khẩu";
+            var body = $"<h3>Mã OTP để đổi mật khẩu của bạn là: <b style='color:#2563eb;font-size:24px;'>{otp}</b></h3><p>Mã này có hiệu lực trong 5 phút.</p>";
+
+            await _emailService.SendEmailAsync(user.Email, subject, body);
+
+            return new AuthResultDto { Success = true, Message = "OTP đã được gửi đến email của bạn." };
+        }
+
+        public AuthResultDto ChangePassword(int userId, ChangePasswordDto dto)
+        {
+            var user = _unitOfWork.Users.GetById(userId);
+            if (user == null || user.IsDeleted) return new AuthResultDto { Success = false, Message = "Tài khoản không tồn tại." };
+
+            if (!VerifyPassword(dto.OldPassword, user.PasswordHash))
+                return new AuthResultDto { Success = false, Message = "Mật khẩu cũ không chính xác." };
+
+            var validOtp = _unitOfWork.UserOtps.GetAll()
+                .Where(o => o.UserId == user.Id && o.OtpCode == dto.OtpCode && !o.IsUsed && o.ExpiredAt >= DateTime.UtcNow)
+                .OrderByDescending(o => o.CreatedAt)
+                .FirstOrDefault();
+
+            if (validOtp == null)
+                return new AuthResultDto { Success = false, Message = "Mã OTP không hợp lệ hoặc đã hết hạn." };
+
+            validOtp.IsUsed = true;
+
+            if (!ValidatePasswordComplexity(dto.NewPassword, out string pwdError))
+            {
+                return new AuthResultDto { Success = false, Message = pwdError };
+            }
+
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.NewPassword);
+            user.UpdatedAt = DateTime.Now;
+
+            _unitOfWork.UserOtps.Update(validOtp);
+            _unitOfWork.Users.Update(user);
+            _unitOfWork.Complete();
+
+            return new AuthResultDto { Success = true, Message = "Đổi mật khẩu thành công." };
+        }
+
+        private string GenerateAccessToken(User user, string jti)
+        {
+            var secretKey = _configuration["JwtSettings:SecretKey"] ?? "super_secret_key_12345678901234567890";
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
+            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+            var claims = new List<Claim>
+            {
+                new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+                new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                new Claim(ClaimTypes.Role, user.Role),
+                new Claim(JwtRegisteredClaimNames.Email, user.Email),
+                new Claim(JwtRegisteredClaimNames.Jti, jti)
+            };
+
+            if (user.Role == "EMPLOYER")
+            {
+                var membership = _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.UserId == user.Id);
+                if (membership != null)
+                {
+                    claims.Add(new Claim("CompanyId", membership.CompanyId.ToString()));
+                    claims.Add(new Claim("CompanyRole", membership.CompanyRole));
+                }
+            }
+
+            var token = new JwtSecurityToken(
+                issuer: _configuration["JwtSettings:Issuer"],
+                audience: _configuration["JwtSettings:Audience"],
+                claims: claims,
+                expires: DateTime.UtcNow.AddMinutes(15),
+                signingCredentials: creds
+            );
+
+            return new JwtSecurityTokenHandler().WriteToken(token);
+        }
+
+        private string GenerateRefreshToken()
+        {
+            var randomNumber = new byte[32];
+            using var rng = RandomNumberGenerator.Create();
+            rng.GetBytes(randomNumber);
+            return Convert.ToBase64String(randomNumber);
+        }
+    }
+}
