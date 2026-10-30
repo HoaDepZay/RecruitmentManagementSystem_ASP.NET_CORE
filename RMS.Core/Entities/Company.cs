@@ -16,6 +16,9 @@ namespace RMS.Core.Entities
             UpdatedAt = DateTime.Now;
             CompanyMembers = new HashSet<CompanyMember>();
             Jobs = new HashSet<Job>();
+            // Candidate-Centric collections
+            CompanyReviews = new HashSet<CompanyReview>();
+            FollowedByUsers = new HashSet<CandidateFollowedCompany>();
         }
 
         [Key]
@@ -53,7 +56,15 @@ namespace RMS.Core.Entities
 
         public DateTime UpdatedAt { get; set; }
 
+        // Collections hiện có
         public virtual ICollection<CompanyMember> CompanyMembers { get; set; }
         public virtual ICollection<Job> Jobs { get; set; }
+
+        // Collections Candidate-Centric mới
+        /// <summary>Danh sách đánh giá của ứng viên về công ty này</summary>
+        public virtual ICollection<CompanyReview> CompanyReviews { get; set; }
+
+        /// <summary>Danh sách ứng viên đang follow công ty này</summary>
+        public virtual ICollection<CandidateFollowedCompany> FollowedByUsers { get; set; }
     }
 }

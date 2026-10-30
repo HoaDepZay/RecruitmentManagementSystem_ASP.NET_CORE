@@ -91,7 +91,10 @@ CREATE TABLE Candidates (
     UserId INT NOT NULL UNIQUE,
     FullName NVARCHAR(100) NOT NULL,
     Phone VARCHAR(20),
+    AvatarUrl VARCHAR(500),
+    Headline NVARCHAR(255),
     JobSearchStatus BIT DEFAULT 1,
+    IsPublicProfile BIT DEFAULT 0,
     IsDeleted BIT DEFAULT 0,
     CreatedAt DATETIME DEFAULT GETDATE(),
     UpdatedAt DATETIME DEFAULT GETDATE(),
@@ -228,4 +231,69 @@ CREATE TABLE Notifications (
     IsRead BIT DEFAULT 0,
     CreatedAt DATETIME DEFAULT GETDATE(),
     FOREIGN KEY (UserId) REFERENCES Users(Id)
+);
+
+-- ==============================================================================
+-- 8. NHÓM MỞ RỘNG HƯỚNG ỨNG VIÊN (CANDIDATE-CENTRIC EXTENSION)
+-- ==============================================================================
+
+-- Bảng thông báo việc làm tự động theo tiêu chí (Job Alerts)
+CREATE TABLE Candidate_JobAlerts (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    CandidateId INT NOT NULL,
+    AlertName NVARCHAR(100) NOT NULL,
+    Keywords NVARCHAR(255),
+    CategoryId INT,
+    LocationId INT,
+    SalaryMin DECIMAL(18,2),
+    SalaryMax DECIMAL(18,2),
+    JobType VARCHAR(50) CHECK (JobType IN ('FULL_TIME', 'PART_TIME', 'REMOTE') OR JobType IS NULL),
+    IsActive BIT NOT NULL DEFAULT 1,
+    CreatedAt DATETIME NOT NULL DEFAULT GETDATE(),
+    FOREIGN KEY (CandidateId) REFERENCES Candidates(Id),
+    FOREIGN KEY (CategoryId) REFERENCES Categories(Id),
+    FOREIGN KEY (LocationId) REFERENCES Locations(Id)
+);
+
+-- Bảng đánh giá và nhận xét công ty từ ứng viên đã ứng tuyển
+CREATE TABLE Company_Reviews (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    CandidateId INT NOT NULL,
+    CompanyId INT NOT NULL,
+    Rating TINYINT NOT NULL CHECK (Rating BETWEEN 1 AND 5),
+    Title NVARCHAR(255),
+    Content NVARCHAR(MAX),
+    IsAnonymous BIT NOT NULL DEFAULT 0,
+    Status VARCHAR(20) NOT NULL DEFAULT 'VISIBLE' CHECK (Status IN ('VISIBLE', 'HIDDEN')),
+    CreatedAt DATETIME NOT NULL DEFAULT GETDATE(),
+    UpdatedAt DATETIME NOT NULL DEFAULT GETDATE(),
+    CONSTRAINT UQ_Candidate_Company_Review UNIQUE (CandidateId, CompanyId),
+    FOREIGN KEY (CandidateId) REFERENCES Candidates(Id),
+    FOREIGN KEY (CompanyId) REFERENCES Companies(Id)
+);
+
+-- Bảng theo dõi công ty (Follow Companies)
+CREATE TABLE Candidate_FollowedCompanies (
+    CandidateId INT NOT NULL,
+    CompanyId INT NOT NULL,
+    FollowedAt DATETIME NOT NULL DEFAULT GETDATE(),
+    PRIMARY KEY (CandidateId, CompanyId),
+    FOREIGN KEY (CandidateId) REFERENCES Candidates(Id),
+    FOREIGN KEY (CompanyId) REFERENCES Companies(Id)
+);
+
+-- Bảng kỳ vọng nghề nghiệp và hồ sơ tìm việc nâng cao
+CREATE TABLE Candidate_CareerExpectations (
+    Id INT IDENTITY(1,1) PRIMARY KEY,
+    CandidateId INT NOT NULL UNIQUE,
+    DesiredSalaryMin DECIMAL(18,2),
+    DesiredSalaryMax DECIMAL(18,2),
+    DesiredJobType VARCHAR(50) CHECK (DesiredJobType IN ('FULL_TIME', 'PART_TIME', 'REMOTE', 'ANY') OR DesiredJobType IS NULL),
+    DesiredLocationId INT,
+    DesiredCategoryId INT,
+    Summary NVARCHAR(MAX),
+    UpdatedAt DATETIME NOT NULL DEFAULT GETDATE(),
+    FOREIGN KEY (CandidateId) REFERENCES Candidates(Id),
+    FOREIGN KEY (DesiredLocationId) REFERENCES Locations(Id),
+    FOREIGN KEY (DesiredCategoryId) REFERENCES Categories(Id)
 );

@@ -10,6 +10,7 @@ namespace RMS.DAL
             Database.SetInitializer<AppDbContext>(null);
         }
 
+        // Bảng hiện có
         public DbSet<Category> Categories { get; set; }
         public DbSet<Location> Locations { get; set; }
         public DbSet<Level> Levels { get; set; }
@@ -31,6 +32,12 @@ namespace RMS.DAL
         public DbSet<ApplicationHistory> ApplicationHistories { get; set; }
         public DbSet<Notification> Notifications { get; set; }
 
+        // Bảng Candidate-Centric mới
+        public DbSet<CandidateJobAlert> CandidateJobAlerts { get; set; }
+        public DbSet<CompanyReview> CompanyReviews { get; set; }
+        public DbSet<CandidateFollowedCompany> CandidateFollowedCompanies { get; set; }
+        public DbSet<CandidateCareerExpectation> CandidateCareerExpectations { get; set; }
+
         protected override void OnModelCreating(DbModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -47,6 +54,10 @@ namespace RMS.DAL
 
             modelBuilder.Entity<SavedJob>()
                 .HasKey(sj => new { sj.CandidateId, sj.JobId });
+
+            // Composite PK cho CandidateFollowedCompany
+            modelBuilder.Entity<CandidateFollowedCompany>()
+                .HasKey(fc => new { fc.CandidateId, fc.CompanyId });
 
             // Relationships to prevent circular cascade delete
             modelBuilder.Entity<CompanyMember>()
@@ -125,6 +136,77 @@ namespace RMS.DAL
                 .HasRequired(ah => ah.Application)
                 .WithMany(a => a.ApplicationHistories)
                 .HasForeignKey(ah => ah.ApplicationId)
+                .WillCascadeOnDelete(false);
+
+            // ---- Candidate-Centric relationships ----
+
+            // CandidateJobAlert → Candidate (no cascade)
+            modelBuilder.Entity<CandidateJobAlert>()
+                .HasRequired(ja => ja.Candidate)
+                .WithMany(c => c.CandidateJobAlerts)
+                .HasForeignKey(ja => ja.CandidateId)
+                .WillCascadeOnDelete(false);
+
+            // CandidateJobAlert → Category (optional)
+            modelBuilder.Entity<CandidateJobAlert>()
+                .HasOptional(ja => ja.Category)
+                .WithMany()
+                .HasForeignKey(ja => ja.CategoryId)
+                .WillCascadeOnDelete(false);
+
+            // CandidateJobAlert → Location (optional)
+            modelBuilder.Entity<CandidateJobAlert>()
+                .HasOptional(ja => ja.Location)
+                .WithMany()
+                .HasForeignKey(ja => ja.LocationId)
+                .WillCascadeOnDelete(false);
+
+            // CompanyReview → Candidate (no cascade)
+            modelBuilder.Entity<CompanyReview>()
+                .HasRequired(r => r.Candidate)
+                .WithMany(c => c.CompanyReviews)
+                .HasForeignKey(r => r.CandidateId)
+                .WillCascadeOnDelete(false);
+
+            // CompanyReview → Company (no cascade)
+            modelBuilder.Entity<CompanyReview>()
+                .HasRequired(r => r.Company)
+                .WithMany(c => c.CompanyReviews)
+                .HasForeignKey(r => r.CompanyId)
+                .WillCascadeOnDelete(false);
+
+            // CandidateFollowedCompany → Candidate (no cascade)
+            modelBuilder.Entity<CandidateFollowedCompany>()
+                .HasRequired(fc => fc.Candidate)
+                .WithMany(c => c.FollowedCompanies)
+                .HasForeignKey(fc => fc.CandidateId)
+                .WillCascadeOnDelete(false);
+
+            // CandidateFollowedCompany → Company (no cascade)
+            modelBuilder.Entity<CandidateFollowedCompany>()
+                .HasRequired(fc => fc.Company)
+                .WithMany(c => c.FollowedByUsers)
+                .HasForeignKey(fc => fc.CompanyId)
+                .WillCascadeOnDelete(false);
+
+            // CandidateCareerExpectation → Candidate (1-1, no cascade)
+            modelBuilder.Entity<CandidateCareerExpectation>()
+                .HasRequired(ce => ce.Candidate)
+                .WithOptional(c => c.CareerExpectation)
+                .WillCascadeOnDelete(false);
+
+            // CandidateCareerExpectation → Location (optional)
+            modelBuilder.Entity<CandidateCareerExpectation>()
+                .HasOptional(ce => ce.DesiredLocation)
+                .WithMany()
+                .HasForeignKey(ce => ce.DesiredLocationId)
+                .WillCascadeOnDelete(false);
+
+            // CandidateCareerExpectation → Category (optional)
+            modelBuilder.Entity<CandidateCareerExpectation>()
+                .HasOptional(ce => ce.DesiredCategory)
+                .WithMany()
+                .HasForeignKey(ce => ce.DesiredCategoryId)
                 .WillCascadeOnDelete(false);
         }
     }

@@ -46,6 +46,11 @@ builder.Services.AddScoped<ICompanyService, CompanyService>();
 builder.Services.AddScoped<ICompanyMemberService, CompanyMemberService>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ICandidateService, CandidateService>();
+builder.Services.AddScoped<IJobAlertService, JobAlertService>();
+builder.Services.AddScoped<ICompanyReviewService, CompanyReviewService>();
+builder.Services.AddScoped<IFollowCompanyService, FollowCompanyService>();
+builder.Services.AddScoped<ICareerExpectationService, CareerExpectationService>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<AppDbContext>(provider => new AppDbContext(builder.Configuration.GetConnectionString("DefaultConnection")));
 
@@ -80,6 +85,3 @@ app.MapControllerRoute(
 app.MapHub<NotificationHub>("/signalr/hubs");
 
 app.Run();
-
-
-
