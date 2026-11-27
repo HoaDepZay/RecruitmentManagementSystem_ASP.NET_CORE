@@ -1,8 +1,12 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RMS.BLL.Services;
+using RMS.Core.Entities;
+using RMS.Core.Interfaces;
 
 namespace RMS.Web.Areas.Candidate.Controllers
 {
@@ -11,10 +15,12 @@ namespace RMS.Web.Areas.Candidate.Controllers
     public class DashboardController : Controller
     {
         private readonly IApplicationService _applicationService;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public DashboardController(IApplicationService applicationService)
+        public DashboardController(IApplicationService applicationService, IUnitOfWork unitOfWork)
         {
             _applicationService = applicationService;
+            _unitOfWork = unitOfWork;
         }
 
         public IActionResult Index()
@@ -24,14 +30,124 @@ namespace RMS.Web.Areas.Candidate.Controllers
 
         public async Task<IActionResult> AppliedJobs()
         {
-            var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (!int.TryParse(userIdStr, out int userId))
-            {
-                return Redirect("/Auth/Login");
-            }
+            var userId = GetCurrentUserId();
+            if (userId == 0) return Redirect("/Auth/Login");
 
             var applications = await _applicationService.GetCandidateApplicationsAsync(userId);
             return View(applications);
+        }
+
+        public IActionResult SavedJobs()
+        {
+            var candidate = GetCurrentCandidate();
+            if (candidate == null) return Redirect("/Auth/Login");
+
+            var saved = _unitOfWork.SavedJobs.GetAll()
+                .Where(s => s.CandidateId == candidate.Id)
+                .OrderByDescending(s => s.CreatedAt)
+                .ToList();
+
+            var jobIds = saved.Select(s => s.JobId).ToList();
+            var jobs = _unitOfWork.Jobs.GetAll()
+                .Where(j => jobIds.Contains(j.Id) && !j.IsDeleted)
+                .ToDictionary(j => j.Id, j => j);
+
+            var companyIds = jobs.Values.Select(j => j.CompanyId).Distinct().ToList();
+            var companies = _unitOfWork.Companies.GetAll()
+                .Where(c => companyIds.Contains(c.Id))
+                .ToDictionary(c => c.Id, c => c);
+
+            var jobLocations = _unitOfWork.JobLocations.GetAll()
+                .Where(jl => jobIds.Contains(jl.JobId))
+                .ToList();
+            var locations = _unitOfWork.Locations.GetAll().ToDictionary(l => l.Id, l => l.Name);
+
+            ViewBag.SavedList = saved;
+            ViewBag.Jobs = jobs;
+            ViewBag.Companies = companies;
+            ViewBag.JobLocations = jobLocations;
+            ViewBag.Locations = locations;
+
+            return View();
+        }
+
+        [HttpPost]
+        public IActionResult UnsaveJob(int jobId)
+        {
+            var candidate = GetCurrentCandidate();
+            if (candidate == null) return Json(new { success = false, message = "Vui lòng đăng nhập." });
+
+            var saved = _unitOfWork.SavedJobs.GetAll()
+                .FirstOrDefault(s => s.CandidateId == candidate.Id && s.JobId == jobId);
+
+            if (saved != null)
+            {
+                _unitOfWork.SavedJobs.Remove(saved);
+                _unitOfWork.Complete();
+                return Json(new { success = true, message = "Đã bỏ lưu tin tuyển dụng thành công." });
+            }
+
+            return Json(new { success = false, message = "Tin không nằm trong danh sách đã lưu." });
+        }
+
+        public IActionResult FollowedCompanies()
+        {
+            var candidate = GetCurrentCandidate();
+            if (candidate == null) return Redirect("/Auth/Login");
+
+            var followed = _unitOfWork.CandidateFollowedCompanies.GetAll()
+                .Where(f => f.CandidateId == candidate.Id)
+                .OrderByDescending(f => f.FollowedAt)
+                .ToList();
+
+            var companyIds = followed.Select(f => f.CompanyId).ToList();
+            var companies = _unitOfWork.Companies.GetAll()
+                .Where(c => companyIds.Contains(c.Id) && !c.IsDeleted)
+                .ToDictionary(c => c.Id, c => c);
+
+            // Active jobs count per company
+            var activeJobs = _unitOfWork.Jobs.GetAll()
+                .Where(j => companyIds.Contains(j.CompanyId) && j.Status == "PUBLISHED" && !j.IsDeleted)
+                .GroupBy(j => j.CompanyId)
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            ViewBag.Followed = followed;
+            ViewBag.Companies = companies;
+            ViewBag.ActiveJobs = activeJobs;
+
+            return View();
+        }
+
+        [HttpPost]
+        public IActionResult UnfollowCompany(int companyId)
+        {
+            var candidate = GetCurrentCandidate();
+            if (candidate == null) return Json(new { success = false, message = "Vui lòng đăng nhập." });
+
+            var follow = _unitOfWork.CandidateFollowedCompanies.GetAll()
+                .FirstOrDefault(f => f.CandidateId == candidate.Id && f.CompanyId == companyId);
+
+            if (follow != null)
+            {
+                _unitOfWork.CandidateFollowedCompanies.Remove(follow);
+                _unitOfWork.Complete();
+                return Json(new { success = true, message = "Đã hủy theo dõi công ty." });
+            }
+
+            return Json(new { success = false, message = "Bạn chưa theo dõi công ty này." });
+        }
+
+        private int GetCurrentUserId()
+        {
+            var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            return int.TryParse(userIdStr, out int userId) ? userId : 0;
+        }
+
+        private RMS.Core.Entities.Candidate GetCurrentCandidate()
+        {
+            var userId = GetCurrentUserId();
+            if (userId == 0) return null;
+            return _unitOfWork.Candidates.GetAll().FirstOrDefault(c => c.UserId == userId && !c.IsDeleted);
         }
     }
 }

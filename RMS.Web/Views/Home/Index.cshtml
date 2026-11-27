@@ -61,20 +61,34 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            @{
+                var companiesDict = ViewBag.Companies as Dictionary<int, RMS.Core.Entities.Company> ?? new Dictionary<int, RMS.Core.Entities.Company>();
+                var jobLocsDict = ViewBag.JobLocations as Dictionary<int, string> ?? new Dictionary<int, string>();
+            }
             @foreach (var job in Model)
             {
+                companiesDict.TryGetValue(job.CompanyId, out var comp);
+                var locText = jobLocsDict.ContainsKey(job.Id) && !string.IsNullOrEmpty(jobLocsDict[job.Id]) ? jobLocsDict[job.Id] : "Toàn quốc";
+
                 <div class="bg-white rounded-2xl p-6 shadow-xs border border-slate-200/80 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group cursor-pointer">
                     <div class="flex justify-between items-start mb-4">
-                        <div class="flex gap-4">
-                            <div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 group-hover:text-primary transition-colors">
-                                <i data-lucide="building-2" class="w-6 h-6"></i>
+                        <div class="flex gap-4 items-center">
+                            <div class="w-12 h-12 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-400 group-hover:border-blue-200 transition-colors overflow-hidden p-1.5 flex-shrink-0">
+                                @if (!string.IsNullOrEmpty(comp?.LogoUrl))
+                                {
+                                    <img src="@RMS.Web.Helpers.MediaUrlHelper.Resolve(comp.LogoUrl)" alt="@(comp.CompanyName)" class="max-h-full max-w-full object-contain" />
+                                }
+                                else
+                                {
+                                    <i data-lucide="building-2" class="w-6 h-6"></i>
+                                }
                             </div>
-                            <div>
-                                <h3 class="font-bold text-lg text-slate-900 group-hover:text-primary transition-colors">@job.Title</h3>
-                                <p class="text-sm text-slate-500">@(job.Company?.CompanyName ?? "Công ty ẩn danh")</p>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-lg text-slate-900 group-hover:text-primary transition-colors line-clamp-1">@job.Title</h3>
+                                <p class="text-sm text-slate-500 truncate">@(comp?.CompanyName ?? "Công ty ẩn danh")</p>
                             </div>
                         </div>
-                        <button class="text-slate-400 hover:text-rose-500 transition-colors">
+                        <button class="text-slate-400 hover:text-rose-500 transition-colors flex-shrink-0">
                             <i data-lucide="heart" class="w-5 h-5"></i>
                         </button>
                     </div>
@@ -85,7 +99,7 @@
                         </span>
                         <span class="inline-flex items-center gap-1 px-3 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-semibold">
                             <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400"></i>
-                            <span>@(job.JobLocations?.FirstOrDefault()?.Location?.Name ?? "Toàn quốc")</span>
+                            <span>@locText</span>
                         </span>
                     </div>
                     <div class="flex justify-between items-center mt-6 pt-4 border-t border-slate-100">

@@ -117,6 +117,10 @@ namespace RMS.Web.Areas.Employer.Controllers
                 IsSalaryAgreement = job.IsSalaryAgreement,
                 JobDescription = job.JobDescription,
                 Benefits = job.Benefits,
+                EducationLevel = job.EducationLevel,
+                ExperienceRequired = job.ExperienceRequired,
+                WorkProvince = job.WorkProvince,
+                WorkWard = job.WorkWard,
                 CategoryIds = job.CategoryIds,
                 LocationIds = job.LocationIds
             };

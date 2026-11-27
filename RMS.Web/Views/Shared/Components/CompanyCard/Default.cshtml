@@ -1,0 +1,45 @@
+@model RMS.Web.ViewComponents.CompanyCardModel
+
+<div class="bg-white rounded-2xl border border-slate-200/90 hover:border-blue-400 hover:shadow-md transition-all duration-200 p-6 flex flex-col justify-between group">
+    <div>
+        <div class="flex items-start justify-between gap-4 mb-4">
+            <div class="w-16 h-16 rounded-2xl border border-slate-100 bg-slate-50 p-2 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform duration-200">
+                @if (!string.IsNullOrEmpty(Model.LogoUrl))
+                {
+                    <img src="@Model.LogoUrl" alt="@Model.CompanyName" class="max-h-full max-w-full object-contain" />
+                }
+                else
+                {
+                    <i data-lucide="building-2" class="w-8 h-8 text-slate-400"></i>
+                }
+            </div>
+            @if (Model.TotalReviews > 0)
+            {
+                <div class="flex items-center gap-1 bg-amber-50 text-amber-700 px-2.5 py-1 rounded-xl text-xs font-bold border border-amber-200/60">
+                    <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400 text-amber-400"></i>
+                    <span>@Model.AverageRating.ToString("0.0")</span>
+                    <span class="text-slate-400 text-2xs">(@Model.TotalReviews)</span>
+                </div>
+            }
+        </div>
+
+        <a href="/Company/Detail/@Model.Id" class="text-base font-bold text-slate-900 group-hover:text-primary transition line-clamp-1">
+            @Model.CompanyName
+        </a>
+
+        <p class="text-xs text-slate-500 mt-2 flex items-center gap-1.5">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400 flex-shrink-0"></i>
+            <span class="line-clamp-1">@Model.Address</span>
+        </p>
+    </div>
+
+    <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+        <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200/50">
+            @Model.ActiveJobsCount việc làm
+        </span>
+        <a href="/Company/Detail/@Model.Id" class="text-xs font-bold text-primary group-hover:translate-x-1 transition-transform flex items-center gap-1">
+            <span>Chi tiết</span>
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </a>
+    </div>
+</div>
