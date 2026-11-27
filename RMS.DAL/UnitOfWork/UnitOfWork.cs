@@ -9,6 +9,7 @@ namespace RMS.DAL.UnitOfWork
     {
         private readonly AppDbContext _context;
 
+        // Repositories hiện có
         public IGenericRepository<User> Users { get; private set; }
         public IGenericRepository<UserOtp> UserOtps { get; private set; }
         public IGenericRepository<UserRefreshToken> UserRefreshTokens { get; private set; }
@@ -30,6 +31,12 @@ namespace RMS.DAL.UnitOfWork
         public IGenericRepository<ApplicationHistory> ApplicationHistories { get; private set; }
         public IGenericRepository<Notification> Notifications { get; private set; }
         public IGenericRepository<JobReport> JobReports { get; private set; }
+
+        // Repositories Candidate-Centric mới
+        public IGenericRepository<CandidateJobAlert> CandidateJobAlerts { get; private set; }
+        public IGenericRepository<CompanyReview> CompanyReviews { get; private set; }
+        public IGenericRepository<CandidateFollowedCompany> CandidateFollowedCompanies { get; private set; }
+        public IGenericRepository<CandidateCareerExpectation> CandidateCareerExpectations { get; private set; }
 
         public UnitOfWork(AppDbContext context)
         {
@@ -55,7 +62,12 @@ namespace RMS.DAL.UnitOfWork
             Applications = new GenericRepository<Application>(_context);
             ApplicationHistories = new GenericRepository<ApplicationHistory>(_context);
             Notifications = new GenericRepository<Notification>(_context);
-            JobReports = new GenericRepository<JobReport>(_context);
+
+            // Khởi tạo repositories Candidate-Centric mới
+            CandidateJobAlerts = new GenericRepository<CandidateJobAlert>(_context);
+            CompanyReviews = new GenericRepository<CompanyReview>(_context);
+            CandidateFollowedCompanies = new GenericRepository<CandidateFollowedCompany>(_context);
+            CandidateCareerExpectations = new GenericRepository<CandidateCareerExpectation>(_context);
         }
 
         public int Complete()

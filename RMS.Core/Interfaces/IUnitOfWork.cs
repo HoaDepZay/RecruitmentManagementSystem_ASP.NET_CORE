@@ -5,6 +5,7 @@ namespace RMS.Core.Interfaces
 {
     public interface IUnitOfWork : IDisposable
     {
+        // Repositories hiện có
         IGenericRepository<User> Users { get; }
         IGenericRepository<UserOtp> UserOtps { get; }
         IGenericRepository<UserRefreshToken> UserRefreshTokens { get; }
@@ -26,6 +27,12 @@ namespace RMS.Core.Interfaces
         IGenericRepository<ApplicationHistory> ApplicationHistories { get; }
         IGenericRepository<Notification> Notifications { get; }
         IGenericRepository<JobReport> JobReports { get; }
+
+        // Repositories Candidate-Centric mới
+        IGenericRepository<CandidateJobAlert> CandidateJobAlerts { get; }
+        IGenericRepository<CompanyReview> CompanyReviews { get; }
+        IGenericRepository<CandidateFollowedCompany> CandidateFollowedCompanies { get; }
+        IGenericRepository<CandidateCareerExpectation> CandidateCareerExpectations { get; }
 
         int Complete();
     }
