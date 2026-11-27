@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RMS.BLL.Services;
 using RMS.Core.Entities;
@@ -10,6 +11,7 @@ using RMS.Web.Areas.Admin.Models;
 namespace RMS.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
+    [Authorize(Roles = "ADMIN,Admin")]
     public class EmployerRequestController : Controller
     {
         private readonly IUnitOfWork _unitOfWork;
@@ -97,7 +99,7 @@ namespace RMS.Web.Areas.Admin.Controllers
                 ApprovedCount = approvedCount,
                 RejectedCount = rejectedCount,
                 AllCount = allCount,
-                CurrentStatus = status?.ToUpper() ?? "PENDING",
+                CurrentStatus = status,
                 SearchQuery = q
             };
 
@@ -105,129 +107,102 @@ namespace RMS.Web.Areas.Admin.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Approve(int id)
         {
             var company = _unitOfWork.Companies.GetById(id);
             if (company == null || company.IsDeleted)
             {
-                TempData["Error"] = "Không tìm thấy thông tin Doanh nghiệp.";
+                TempData["Error"] = "Không tìm thấy doanh nghiệp cần duyệt.";
                 return RedirectToAction("Index");
             }
 
             company.Status = "APPROVED";
             company.UpdatedAt = DateTime.Now;
+            company.RejectionReason = null;
             _unitOfWork.Companies.Update(company);
 
-            // Activate associated user(s)
-            var members = _unitOfWork.CompanyMembers.GetAll().Where(m => m.CompanyId == id).ToList();
-            foreach (var m in members)
+            // Kích hoạt tài khoản Employer đại diện và gửi email chúc mừng
+            var member = _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.CompanyId == id && m.CompanyRole == "ADMIN")
+                         ?? _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.CompanyId == id);
+            if (member != null)
             {
-                var user = _unitOfWork.Users.GetById(m.UserId);
+                var user = _unitOfWork.Users.GetById(member.UserId);
                 if (user != null)
                 {
                     user.Status = "ACTIVE";
                     user.UpdatedAt = DateTime.Now;
                     _unitOfWork.Users.Update(user);
 
-                    // Create Notification
-                    var notif = new Notification
-                    {
-                        UserId = user.Id,
-                        Title = "Hồ sơ Doanh nghiệp đã được phê duyệt!",
-                        Content = $"Chúc mừng! Hồ sơ Doanh nghiệp '{company.CompanyName}' đã được Ban Quản trị phê duyệt thành công. Bạn có thể đăng nhập và đăng tin tuyển dụng ngay bây giờ.",
-                        CreatedAt = DateTime.Now,
-                        IsRead = false
-                    };
-                    _unitOfWork.Notifications.Add(notif);
-
-                    // Send Email
+                    // Gửi email thông báo
                     try
                     {
                         var emailBody = $@"
-                            <div style='font-family:Arial,sans-serif;line-height:1.6;color:#333;max-width:550px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;'>
-                                <div style='text-align:center;margin-bottom:20px;'>
-                                    <h2 style='color:#16a34a;margin:0;'>Hồ sơ Doanh nghiệp đã được Phê duyệt!</h2>
+                            <div style='font-family: Arial, sans-serif; line-height: 1.6; color: #333;'>
+                                <h2 style='color: #047857;'>Hồ sơ Doanh nghiệp đã được phê duyệt!</h2>
+                                <p>Xin chào <b>{company.CompanyName}</b>,</p>
+                                <p>Hồ sơ đăng ký doanh nghiệp và thông tin pháp lý (Mã số thuế: <b>{company.TaxCode}</b>) của Quý công ty đã được Ban Quản trị hệ thống kiểm duyệt và kích hoạt thành công.</p>
+                                <p>Tài khoản đại diện <b>{user.Email}</b> hiện đã có thể đăng nhập vào hệ thống để bắt đầu đăng tin tuyển dụng và tìm kiếm ứng viên tiềm năng.</p>
+                                <div style='margin: 25px 0;'>
+                                    <a href='https://localhost:50992/Auth/Login' style='background-color: #047857; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;'>Đăng nhập Cổng Doanh nghiệp</a>
                                 </div>
-                                <p>Xin chào <b>{company.ContactName ?? "Quý Doanh nghiệp"}</b>,</p>
-                                <p>Ban Quản trị hệ thống Tuyển dụng RMS xin thông báo: Hồ sơ đăng ký của doanh nghiệp <b>{company.CompanyName}</b> (MST: {company.TaxCode}) đã được kiểm duyệt và <b>phê duyệt thành công</b>.</p>
-                                <div style='background-color:#f0fdf4;border-left:4px solid #16a34a;padding:12px 16px;margin:20px 0;border-radius:4px;'>
-                                    <p style='margin:0;color:#166534;font-weight:600;'>Tài khoản của bạn đã được kích hoạt đầy đủ quyền hạn Nhà tuyển dụng.</p>
-                                </div>
-                                <p>Bạn có thể tiến hành đăng nhập vào hệ thống để thiết lập thương hiệu tuyển dụng và đăng các vị trí việc làm mới.</p>
-                                <div style='text-align:center;margin:25px 0;'>
-                                    <a href='https://localhost:50992/Auth/Login' style='background-color:#2563eb;color:#ffffff;padding:12px 28px;text-decoration:none;border-radius:8px;font-weight:bold;display:inline-block;'>Đăng nhập ngay</a>
-                                </div>
-                                <p style='color:#64748b;font-size:13px;border-top:1px solid #e2e8f0;padding-top:16px;margin-top:24px;'>Trân trọng,<br>Ban Quản trị Hệ thống RMS</p>
+                                <p style='color: #64748b; font-size: 13px; border-top: 1px solid #e2e8f0; padding-top: 16px; margin-top: 24px;'>Trân trọng,<br>Ban Quản trị Hệ thống RMS</p>
                             </div>";
-                        await _emailService.SendEmailAsync(user.Email, $"[RMS] Thông báo phê duyệt hồ sơ Doanh nghiệp - {company.CompanyName}", emailBody);
+                        await _emailService.SendEmailAsync(user.Email, $"[RMS] Chúc mừng! Hồ sơ Doanh nghiệp '{company.CompanyName}' đã được phê duyệt", emailBody);
                     }
                     catch
                     {
-                        // Email sending error shouldn't fail transaction
+                        // Log hoặc bỏ qua nếu dịch vụ gửi mail lỗi cấu hình
                     }
                 }
             }
 
             _unitOfWork.Complete();
-            TempData["Success"] = $"Đã phê duyệt Doanh nghiệp '{company.CompanyName}' thành công!";
+            TempData["Success"] = $"Đã phê duyệt thành công doanh nghiệp '{company.CompanyName}'.";
 
             if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
             {
-                return Json(new { success = true, message = $"Đã phê duyệt Doanh nghiệp '{company.CompanyName}' thành công!" });
+                return Json(new { success = true, message = $"Đã phê duyệt thành công doanh nghiệp '{company.CompanyName}'." });
             }
 
             return RedirectToAction("Index", new { status = "APPROVED" });
         }
 
         [HttpPost]
-        public async Task<IActionResult> Reject(int id, string reason)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Reject(int id, string rejectionReason)
         {
             var company = _unitOfWork.Companies.GetById(id);
             if (company == null || company.IsDeleted)
             {
-                TempData["Error"] = "Không tìm thấy thông tin Doanh nghiệp.";
+                TempData["Error"] = "Không tìm thấy doanh nghiệp.";
                 return RedirectToAction("Index");
             }
 
-            var rejectionReason = string.IsNullOrWhiteSpace(reason)
-                ? "Thông tin đăng ký chưa đầy đủ hoặc không hợp lệ theo quy chế hoạt động của sàn."
-                : reason.Trim();
+            if (string.IsNullOrWhiteSpace(rejectionReason))
+            {
+                rejectionReason = "Thông tin đăng ký hoặc giấy phép kinh doanh không hợp lệ.";
+            }
 
             company.Status = "REJECTED";
-            company.RejectionReason = rejectionReason;
+            company.RejectionReason = rejectionReason.Trim();
             company.UpdatedAt = DateTime.Now;
             _unitOfWork.Companies.Update(company);
 
-            // Inactive user
-            var members = _unitOfWork.CompanyMembers.GetAll().Where(m => m.CompanyId == id).ToList();
-            foreach (var m in members)
+            // Gửi email giải trình lý do từ chối cho người đại diện
+            var member = _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.CompanyId == id && m.CompanyRole == "ADMIN")
+                         ?? _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.CompanyId == id);
+            if (member != null)
             {
-                var user = _unitOfWork.Users.GetById(m.UserId);
+                var user = _unitOfWork.Users.GetById(member.UserId);
                 if (user != null)
                 {
-                    user.Status = "INACTIVE";
-                    user.UpdatedAt = DateTime.Now;
-                    _unitOfWork.Users.Update(user);
-
-                    var notif = new Notification
-                    {
-                        UserId = user.Id,
-                        Title = "Hồ sơ Doanh nghiệp chưa được phê duyệt",
-                        Content = $"Rất tiếc, hồ sơ Doanh nghiệp '{company.CompanyName}' chưa được duyệt. Lý do: {rejectionReason}.",
-                        CreatedAt = DateTime.Now,
-                        IsRead = false
-                    };
-                    _unitOfWork.Notifications.Add(notif);
-
                     try
                     {
                         var emailBody = $@"
-                            <div style='font-family:Arial,sans-serif;line-height:1.6;color:#333;max-width:550px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px;'>
-                                <div style='text-align:center;margin-bottom:20px;'>
-                                    <h2 style='color:#dc2626;margin:0;'>Kết quả Kiểm duyệt Hồ sơ Doanh nghiệp</h2>
-                                </div>
-                                <p>Xin chào <b>{company.ContactName ?? "Quý Doanh nghiệp"}</b>,</p>
-                                <p>Ban Quản trị hệ thống RMS đã kiểm tra hồ sơ đăng ký của doanh nghiệp <b>{company.CompanyName}</b> (MST: {company.TaxCode}).</p>
+                            <div style='font-family: Arial, sans-serif; line-height: 1.6; color: #333;'>
+                                <h2 style='color: #b91c1c;'>Thông báo từ chối phê duyệt hồ sơ Doanh nghiệp</h2>
+                                <p>Kính gửi Quý đại diện doanh nghiệp <b>{company.CompanyName}</b> (MST: {company.TaxCode}).</p>
                                 <div style='background-color:#fef2f2;border-left:4px solid #dc2626;padding:14px 16px;margin:20px 0;border-radius:4px;'>
                                     <p style='margin:0 0 6px 0;color:#991b1b;font-weight:bold;'>Lý do chưa được phê duyệt:</p>
                                     <p style='margin:0;color:#7f1d1d;'>{rejectionReason}</p>

@@ -1,3 +1,5 @@
+@using System.Security.Claims
+@inject RMS.Core.Interfaces.IUnitOfWork UnitOfWork
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -75,12 +77,43 @@
             <div class="flex items-center gap-2 sm:gap-2.5">
                 @if (User.Identity.IsAuthenticated)
                 {
-                    <span class="text-sm font-semibold text-slate-600">Chào, @User.Identity.Name</span>
-                    if (User.IsInRole("Employer")) { <a href="/Employer/Dashboard" class="flex items-center gap-1 text-sm text-primary font-bold hover:underline"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Vào Dashboard</a> }
-                    else if (User.IsInRole("Admin")) { <a href="/Admin/Dashboard" class="flex items-center gap-1 text-sm text-red-600 font-bold hover:underline"><i data-lucide="shield-check" class="w-4 h-4"></i> Vào Admin</a> }
-                    else { <a href="/Candidate/Dashboard" class="flex items-center gap-1 text-sm text-primary font-bold hover:underline"><i data-lucide="file-text" class="w-4 h-4"></i> Hồ sơ CV</a> }
+                    var uidStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                    int.TryParse(uidStr, out int uid);
+                    string pubDisplayName = User.Identity?.Name ?? "Tài khoản";
+                    string pubAvatar = null;
+                    if (uid > 0)
+                    {
+                        if (User.IsInRole("EMPLOYER") || User.IsInRole("Employer"))
+                        {
+                            var mem = UnitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.UserId == uid);
+                            if (mem != null)
+                            {
+                                var comp = UnitOfWork.Companies.GetById(mem.CompanyId);
+                                if (comp != null) { pubDisplayName = comp.CompanyName; pubAvatar = comp.LogoUrl; }
+                            }
+                        }
+                        else if (User.IsInRole("CANDIDATE") || User.IsInRole("Candidate"))
+                        {
+                            var cand = UnitOfWork.Candidates.GetAll().FirstOrDefault(c => c.UserId == uid && !c.IsDeleted);
+                            if (cand != null)
+                            {
+                                if (!string.IsNullOrEmpty(cand.FullName)) pubDisplayName = cand.FullName;
+                                pubAvatar = cand.AvatarUrl;
+                            }
+                        }
+                    }
+                    string pubFallback = $"https://ui-avatars.com/api/?name={System.Net.WebUtility.UrlEncode(pubDisplayName)}&background=2563eb&color=fff&size=64";
+                    string pubResolvedAvatar = RMS.Web.Helpers.MediaUrlHelper.Resolve(pubAvatar) ?? pubFallback;
+
+                    <div class="flex items-center gap-2.5">
+                        <img src="@pubResolvedAvatar" onerror="this.onerror=null;this.src='@pubFallback';" alt="@pubDisplayName" class="w-8 h-8 rounded-full border border-slate-200 object-cover bg-white shadow-sm" />
+                        <span class="text-sm font-semibold text-slate-700 hidden sm:inline">Chào, @pubDisplayName</span>
+                    </div>
+                    if (User.IsInRole("Employer") || User.IsInRole("EMPLOYER")) { <a href="/Employer/Dashboard" class="flex items-center gap-1 text-sm text-primary font-bold hover:underline ml-2"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> <span class="hidden md:inline">Vào Dashboard</span></a> }
+                    else if (User.IsInRole("Admin") || User.IsInRole("ADMIN")) { <a href="/Admin/Dashboard" class="flex items-center gap-1 text-sm text-red-600 font-bold hover:underline ml-2"><i data-lucide="shield-check" class="w-4 h-4"></i> <span class="hidden md:inline">Vào Admin</span></a> }
+                    else { <a href="/Candidate/Profile" class="flex items-center gap-1 text-sm text-primary font-bold hover:underline ml-2"><i data-lucide="file-text" class="w-4 h-4"></i> <span class="hidden md:inline">Hồ sơ CV</span></a> }
                     <a href="/Auth/Logout" class="flex items-center gap-1 text-sm text-red-500 hover:text-red-700 font-medium border-l border-slate-200 pl-3 ml-2 transition">
-                        <i data-lucide="log-out" class="w-4 h-4"></i> Thoát
+                        <i data-lucide="log-out" class="w-4 h-4"></i> <span class="hidden sm:inline">Thoát</span>
                     </a>
                 }
                 else
@@ -112,7 +145,26 @@
         <div class="max-w-7xl mx-auto px-4 text-center text-sm">&copy; 2026 NexusTalent. Nền tảng tuyển dụng thông minh.</div>
     </footer>
 
+    <partial name="_ToastNotification" />
     <partial name="_ModernControlsScripts" />
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+    <script>
+        if (typeof lucide !== 'undefined') { lucide.createIcons(); }
+        try {
+            const connection = new signalR.HubConnectionBuilder()
+                .withUrl("/signalr/hubs")
+                .withAutomaticReconnect()
+                .build();
+            connection.on("ReceiveNotification", function (message) {
+                if (typeof showToast === 'function') { showToast(message, 'info'); }
+            });
+            connection.on("ReceiveBroadcast", function (message) {
+                if (typeof showToast === 'function') { showToast(message, 'info'); }
+            });
+            connection.start().catch(err => console.debug("SignalR skipped: ", err));
+        } catch (e) {}
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

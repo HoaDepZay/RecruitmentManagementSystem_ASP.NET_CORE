@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using RMS.Core.Interfaces;
+using System;
 using System.Linq;
-using System.Data.Entity;
 
 namespace RMS.Web.Controllers;
 
@@ -16,12 +16,32 @@ public class HomeController : Controller
 
     public IActionResult Index()
     {
-        // Get 6 latest jobs
         var jobs = _unitOfWork.Jobs.GetAll()
-                    // If we want Eager Loading in EF6 (but GetAll returns IEnumerable, so we might need context directly, but let's just get them and load relations if needed, or map to ViewModel)
-                    .OrderByDescending(j => j.Deadline)
-                    .Take(6)
-                    .ToList();
+            .Where(j => !j.IsDeleted && j.Status == "PUBLISHED")
+            .OrderByDescending(j => j.CreatedAt)
+            .Take(6)
+            .ToList();
+
+        var companyIds = jobs.Select(j => j.CompanyId).Distinct().ToList();
+        var companies = _unitOfWork.Companies.GetAll()
+            .Where(c => companyIds.Contains(c.Id))
+            .ToDictionary(c => c.Id);
+
+        var jobIds = jobs.Select(j => j.Id).ToList();
+        var jobLocations = _unitOfWork.JobLocations.GetAll()
+            .Where(jl => jobIds.Contains(jl.JobId))
+            .ToList();
+        var allLocations = _unitOfWork.Locations.GetAll().ToDictionary(l => l.Id, l => l.Name);
+
+        var locNamesByJob = jobLocations
+            .GroupBy(jl => jl.JobId)
+            .ToDictionary(
+                g => g.Key,
+                g => string.Join(", ", g.Where(x => allLocations.ContainsKey(x.LocationId)).Select(x => allLocations[x.LocationId]))
+            );
+
+        ViewBag.Companies = companies;
+        ViewBag.JobLocations = locNamesByJob;
 
         return View(jobs);
     }

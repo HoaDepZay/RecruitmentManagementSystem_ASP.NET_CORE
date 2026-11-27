@@ -38,6 +38,9 @@ namespace RMS.Web.ViewModels
         public string SelectedValue { get; set; }
         public bool Required { get; set; } = false;
         public bool Searchable { get; set; } = true;
+        public bool AutoSubmit { get; set; } = false;
+        public string Size { get; set; } = "md"; // "sm" | "md"
+        public string Icon { get; set; } = "";
         public string Class { get; set; } = "";
         public string HelpText { get; set; } = "";
         public List<DropdownItemViewModel> Items { get; set; } = new List<DropdownItemViewModel>();

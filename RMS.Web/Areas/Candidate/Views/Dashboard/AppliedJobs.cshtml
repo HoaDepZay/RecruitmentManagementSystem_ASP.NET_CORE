@@ -4,13 +4,24 @@
     ViewData["Title"] = "Việc Làm Đã Ứng Tuyển";
 }
 
-<div class="flex-1 space-y-6">
-    <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
+<div class="flex-1 space-y-6" x-data="{
+    search: '',
+    statusFilter: 'ALL',
+    sortOrder: 'DESC',
+    matches(title, company, status) {
+        const q = this.search.trim().toLowerCase();
+        const matchText = !q || title.toLowerCase().includes(q) || company.toLowerCase().includes(q);
+        const matchStatus = this.statusFilter === 'ALL' || status === this.statusFilter;
+        return matchText && matchStatus;
+    }
+}">
+    <!-- Header -->
+    <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <h2 class="text-xl font-bold text-gray-900">Việc Làm Đã Ứng Tuyển</h2>
             <p class="text-xs text-gray-500 mt-1">Theo dõi tiến độ và phản hồi từ các nhà tuyển dụng theo thời gian thực</p>
         </div>
-        <span class="text-xs font-bold px-3 py-1 rounded-full bg-blue-50 text-blue-700">
+        <span class="text-xs font-bold px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 self-start sm:self-auto">
             Tổng cộng: @(Model?.Count ?? 0) hồ sơ
         </span>
     </div>
@@ -31,13 +42,44 @@
     }
     else
     {
+        <!-- Search & Filter Bar -->
+        <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+            <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" x-model="search" placeholder="Tìm theo tên công việc hoặc tên công ty..."
+                       class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" @@click="statusFilter = 'ALL'"
+                        :class="statusFilter === 'ALL' ? 'bg-primary text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                        class="px-3 py-2 rounded-xl text-xs font-bold transition">Tất cả</button>
+                <button type="button" @@click="statusFilter = 'PENDING'"
+                        :class="statusFilter === 'PENDING' ? 'bg-blue-600 text-white shadow-sm' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'"
+                        class="px-3 py-2 rounded-xl text-xs font-bold transition">Chờ tiếp nhận</button>
+                <button type="button" @@click="statusFilter = 'VIEWED'"
+                        :class="statusFilter === 'VIEWED' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'"
+                        class="px-3 py-2 rounded-xl text-xs font-bold transition">Đã xem</button>
+                <button type="button" @@click="statusFilter = 'INTERVIEW'"
+                        :class="statusFilter === 'INTERVIEW' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'"
+                        class="px-3 py-2 rounded-xl text-xs font-bold transition">Phỏng vấn</button>
+                <button type="button" @@click="statusFilter = 'REJECTED'"
+                        :class="statusFilter === 'REJECTED' ? 'bg-rose-600 text-white shadow-sm' : 'bg-rose-50 text-rose-700 hover:bg-rose-100'"
+                        class="px-3 py-2 rounded-xl text-xs font-bold transition">Chưa phù hợp</button>
+            </div>
+        </div>
+
         <div class="space-y-4">
             @foreach (var app in Model)
             {
-                <div class="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm hover:shadow-md transition">
+                var safeTitle = (app.JobTitle ?? "").Replace("'", "\\'");
+                var safeComp = (app.CompanyName ?? "").Replace("'", "\\'");
+
+                <div x-show="matches('@safeTitle', '@safeComp', '@app.Status')"
+                     x-transition
+                     class="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm hover:shadow-md transition">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div class="flex items-start gap-4">
-                            <div class="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+                            <div class="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0 overflow-hidden p-1.5">
                                 <i data-lucide="building-2" class="w-7 h-7"></i>
                             </div>
                             <div>
@@ -87,7 +129,6 @@
                         </div>
                     </div>
 
-                    <!-- Employer note / Interview details callout -->
                     @if (!string.IsNullOrWhiteSpace(app.EmployerNote))
                     {
                         var calloutColor = app.Status == "INTERVIEW" ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-gray-50 border-gray-200 text-gray-700";

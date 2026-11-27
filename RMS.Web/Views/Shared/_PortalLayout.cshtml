@@ -1,0 +1,365 @@
+@using System.Security.Claims
+@inject RMS.Core.Interfaces.IUnitOfWork UnitOfWork
+@{
+    var currentPath = Context.Request.Path.Value ?? "";
+    var areaName = ViewContext.RouteData.Values["area"]?.ToString() ?? "";
+
+    // Determine active portal: Admin, Employer, or Candidate
+    bool isAdminArea = areaName.Equals("Admin", StringComparison.OrdinalIgnoreCase) || currentPath.StartsWith("/Admin", StringComparison.OrdinalIgnoreCase);
+    bool isEmployerArea = !isAdminArea && (areaName.Equals("Employer", StringComparison.OrdinalIgnoreCase) || currentPath.StartsWith("/Employer", StringComparison.OrdinalIgnoreCase));
+    bool isCandidateArea = !isAdminArea && !isEmployerArea;
+
+    // Resolve user avatar/logo & counts
+    var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    int.TryParse(userIdStr, out int currentUserId);
+    string displayName = User.Identity?.Name ?? "Tài khoản";
+    string avatarUrl = null;
+    string roleSubtitle = "Ứng viên tìm việc";
+    int appliedCount = 0;
+    int savedCount = 0;
+
+    if (currentUserId > 0)
+    {
+        if (isAdminArea || User.IsInRole("ADMIN") || User.IsInRole("Admin"))
+        {
+            if (isAdminArea)
+            {
+                roleSubtitle = "Quản trị viên Hệ thống";
+            }
+        }
+
+        if (isEmployerArea || (!isAdminArea && (User.IsInRole("EMPLOYER") || User.IsInRole("Employer"))))
+        {
+            var member = UnitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.UserId == currentUserId);
+            if (member != null)
+            {
+                var comp = UnitOfWork.Companies.GetById(member.CompanyId);
+                if (comp != null)
+                {
+                    displayName = comp.CompanyName;
+                    avatarUrl = comp.LogoUrl;
+                }
+                roleSubtitle = member.CompanyRole switch
+                {
+                    "ADMIN" => "Quản trị viên DN",
+                    "HR_MANAGER" => "Trưởng nhóm HR",
+                    "HR_STAFF" => "Chuyên viên HR",
+                    _ => "Nhà tuyển dụng"
+                };
+            }
+            else if (isEmployerArea)
+            {
+                roleSubtitle = "Nhà tuyển dụng";
+            }
+        }
+        else if (isCandidateArea)
+        {
+            var candidate = UnitOfWork.Candidates.GetAll().FirstOrDefault(c => c.UserId == currentUserId && !c.IsDeleted);
+            if (candidate != null)
+            {
+                if (!string.IsNullOrEmpty(candidate.FullName)) displayName = candidate.FullName;
+                avatarUrl = candidate.AvatarUrl;
+                appliedCount = UnitOfWork.Applications.GetAll().Count(a => a.CandidateId == candidate.Id && !a.IsDeleted);
+                savedCount = UnitOfWork.SavedJobs.GetAll().Count(s => s.CandidateId == candidate.Id);
+            }
+            roleSubtitle = "Ứng viên tìm việc";
+        }
+    }
+
+    string fallbackAvatar = $"https://ui-avatars.com/api/?name={System.Net.WebUtility.UrlEncode(displayName)}&background={(isAdminArea ? "991b1b" : "2563eb")}&color=fff&size=128";
+    string resolvedAvatar = RMS.Web.Helpers.MediaUrlHelper.Resolve(avatarUrl) ?? fallbackAvatar;
+
+    string activeClass = isAdminArea
+        ? "flex items-center justify-between px-3.5 py-2.5 bg-rose-50 text-rose-700 rounded-xl font-bold text-sm transition"
+        : "flex items-center justify-between px-3.5 py-2.5 bg-blue-50 text-primary rounded-xl font-bold text-sm transition";
+    string inactiveClass = "flex items-center justify-between px-3.5 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-xl font-semibold text-sm transition";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - NexusTalent</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Montserrat"', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+                        montserrat: ['"Montserrat"', 'sans-serif']
+                    },
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#10b981'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        *, *::before, *::after, html, body, input, button, select, textarea {
+            font-family: 'Montserrat', sans-serif !important;
+        }
+    </style>
+    <partial name="_ModernControlsStyles" />
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-gray-50 flex flex-col min-h-screen text-gray-800 antialiased font-sans">
+    <!-- Top Header (Unified Candidate-style Header) -->
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+            <a href="/" class="text-xl font-black text-primary flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-sm">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </div>
+                <span>Nexus<span class="text-secondary">Talent</span></span>
+            </a>
+            <div class="flex items-center gap-4">
+                <a href="/Job" class="text-xs font-bold text-slate-600 hover:text-primary transition flex items-center gap-1">
+                    <i data-lucide="briefcase" class="w-4 h-4"></i>
+                    <span>Tìm việc</span>
+                </a>
+                <a href="/Company" class="text-xs font-bold text-slate-600 hover:text-primary transition flex items-center gap-1">
+                    <i data-lucide="building-2" class="w-4 h-4"></i>
+                    <span>Công ty</span>
+                </a>
+                <div class="h-4 w-px bg-slate-200"></div>
+                <div class="flex items-center gap-2.5">
+                    <span class="text-xs font-bold text-slate-700 hidden sm:inline">Chào, @displayName</span>
+                    <img src="@resolvedAvatar"
+                         onerror="this.onerror=null;this.src='@fallbackAvatar';"
+                         alt="@displayName"
+                         class="w-9 h-9 rounded-full border border-slate-200 object-cover bg-white shadow-sm" />
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="max-w-7xl mx-auto w-full px-4 py-8 flex-1 flex flex-col md:flex-row gap-8">
+        <!-- Unified Sidebar -->
+        <aside class="w-full md:w-64 flex-shrink-0">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sticky top-24">
+                <div class="mb-6 px-3 flex flex-col items-center border-b border-slate-100 pb-6">
+                    <img src="@resolvedAvatar"
+                         onerror="this.onerror=null;this.src='@fallbackAvatar';"
+                         alt="@displayName"
+                         class="w-16 h-16 rounded-full border-4 border-white shadow-md mb-3 object-cover bg-white" />
+                    <h3 class="font-bold text-slate-900 text-center text-sm line-clamp-2">@displayName</h3>
+                    <p class="text-xs font-semibold text-slate-400 mt-0.5 text-center">@roleSubtitle</p>
+                </div>
+
+                <nav class="space-y-1">
+                    @if (isAdminArea)
+                    {
+                        bool isDashboard = currentPath.Equals("/Admin/Dashboard", StringComparison.OrdinalIgnoreCase) || currentPath.Equals("/Admin", StringComparison.OrdinalIgnoreCase);
+                        bool isEmployers = currentPath.StartsWith("/Admin/EmployerRequest", StringComparison.OrdinalIgnoreCase);
+                        bool isReports = currentPath.StartsWith("/Admin/JobReport", StringComparison.OrdinalIgnoreCase);
+                        bool isJobs = currentPath.StartsWith("/Admin/JobApproval", StringComparison.OrdinalIgnoreCase);
+                        bool isUsers = currentPath.StartsWith("/Admin/UserManage", StringComparison.OrdinalIgnoreCase);
+
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 pt-1 pb-1">Tổng quan</p>
+                        <a href="/Admin/Dashboard" class="@(isDashboard ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="trending-up" class="w-4 h-4 @(isDashboard ? "text-rose-600" : "text-slate-400")"></i>
+                                <span>Thống kê chung</span>
+                            </span>
+                        </a>
+
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 pt-3 pb-1">Kiểm duyệt sàn</p>
+                        <a href="/Admin/EmployerRequest" class="@(isEmployers ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="building-2" class="w-4 h-4 @(isEmployers ? "text-rose-600" : "text-slate-400")"></i>
+                                <span>C.ty chờ duyệt</span>
+                            </span>
+                        </a>
+                        <a href="/Admin/JobReport" class="@(isReports ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="shield-alert" class="w-4 h-4 @(isReports ? "text-rose-600" : "text-slate-400")"></i>
+                                <span>Báo cáo Việc làm</span>
+                            </span>
+                        </a>
+                        <a href="/Admin/JobApproval" class="@(isJobs ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="briefcase" class="w-4 h-4 @(isJobs ? "text-rose-600" : "text-slate-400")"></i>
+                                <span>Quản lý Việc làm</span>
+                            </span>
+                        </a>
+
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 pt-3 pb-1">Hệ thống</p>
+                        <a href="/Admin/UserManage" class="@(isUsers ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="users" class="w-4 h-4 @(isUsers ? "text-rose-600" : "text-slate-400")"></i>
+                                <span>Tài khoản Users</span>
+                            </span>
+                        </a>
+                        <a href="/Company" target="_blank" class="@inactiveClass">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="external-link" class="w-4 h-4 text-slate-400"></i>
+                                <span>Xem Cổng Public</span>
+                            </span>
+                        </a>
+                    }
+                    else if (isEmployerArea)
+                    {
+                        bool isDashboard = currentPath.Equals("/Employer/Dashboard", StringComparison.OrdinalIgnoreCase) || currentPath.Equals("/Employer", StringComparison.OrdinalIgnoreCase);
+                        bool isJob = currentPath.StartsWith("/Employer/Job", StringComparison.OrdinalIgnoreCase);
+                        bool isCandidates = currentPath.StartsWith("/Employer/Candidates", StringComparison.OrdinalIgnoreCase) || currentPath.StartsWith("/Employer/Application", StringComparison.OrdinalIgnoreCase);
+                        bool isCompany = currentPath.StartsWith("/Employer/CompanyProfile", StringComparison.OrdinalIgnoreCase);
+                        bool isMember = currentPath.StartsWith("/Employer/Member", StringComparison.OrdinalIgnoreCase);
+
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 pt-1 pb-1">Tuyển dụng</p>
+                        <a href="/Employer/Dashboard" class="@(isDashboard ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="layout-dashboard" class="w-4 h-4 @(isDashboard ? "text-primary" : "text-slate-400")"></i>
+                                <span>Tổng quan</span>
+                            </span>
+                        </a>
+                        <a href="/Employer/Job" class="@(isJob ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="briefcase" class="w-4 h-4 @(isJob ? "text-primary" : "text-slate-400")"></i>
+                                <span>Tin tuyển dụng</span>
+                            </span>
+                        </a>
+                        @if (isJob)
+                        {
+                            <div class="pl-8 pt-0.5 pb-1">
+                                <a href="/Employer/Job/Create" class="flex items-center gap-2 py-1.5 px-2.5 rounded-lg text-xs font-bold text-primary hover:bg-blue-50 transition">
+                                    <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                                    <span>Đăng tin mới</span>
+                                </a>
+                            </div>
+                        }
+                        <a href="/Employer/Candidates" class="@(isCandidates ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="users" class="w-4 h-4 @(isCandidates ? "text-primary" : "text-slate-400")"></i>
+                                <span>Danh sách Ứng viên</span>
+                            </span>
+                        </a>
+
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-3 pt-3 pb-1">Doanh nghiệp</p>
+                        <a href="/Employer/CompanyProfile" class="@(isCompany ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="building-2" class="w-4 h-4 @(isCompany ? "text-primary" : "text-slate-400")"></i>
+                                <span>Hồ sơ công ty</span>
+                            </span>
+                        </a>
+                        <a href="/Employer/Member" class="@(isMember ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="user-cog" class="w-4 h-4 @(isMember ? "text-primary" : "text-slate-400")"></i>
+                                <span>Quản lý thành viên</span>
+                            </span>
+                        </a>
+                    }
+                    else
+                    {
+                        bool isProfile = currentPath.StartsWith("/Candidate/Profile", StringComparison.OrdinalIgnoreCase);
+                        bool isResume = currentPath.StartsWith("/Candidate/Resume", StringComparison.OrdinalIgnoreCase);
+                        bool isApplied = currentPath.StartsWith("/Candidate/Dashboard/AppliedJobs", StringComparison.OrdinalIgnoreCase);
+                        bool isSaved = currentPath.StartsWith("/Candidate/Dashboard/SavedJobs", StringComparison.OrdinalIgnoreCase);
+                        bool isFollowed = currentPath.StartsWith("/Candidate/Dashboard/FollowedCompanies", StringComparison.OrdinalIgnoreCase);
+                        bool isAlerts = currentPath.StartsWith("/JobAlert", StringComparison.OrdinalIgnoreCase);
+
+                        <a href="/Candidate/Profile" class="@(isProfile ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="user" class="w-4 h-4 @(isProfile ? "text-primary" : "text-slate-400")"></i>
+                                <span>Hồ sơ cá nhân</span>
+                            </span>
+                        </a>
+                        <a href="/Candidate/Resume" class="@(isResume ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="file-text" class="w-4 h-4 @(isResume ? "text-primary" : "text-slate-400")"></i>
+                                <span>Quản lý CV</span>
+                            </span>
+                        </a>
+                        <a href="/Candidate/Dashboard/AppliedJobs" class="relative @(isApplied ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="briefcase" class="w-4 h-4 @(isApplied ? "text-primary" : "text-slate-400")"></i>
+                                <span>Việc đã ứng tuyển</span>
+                            </span>
+                            @if (appliedCount > 0)
+                            {
+                                <span class="px-1.5 py-0.5 min-w-[20px] text-center rounded-full text-[10px] font-extrabold bg-blue-600 text-white shadow-sm">@appliedCount</span>
+                            }
+                        </a>
+                        <a href="/Candidate/Dashboard/SavedJobs" class="relative @(isSaved ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="bookmark" class="w-4 h-4 @(isSaved ? "text-primary" : "text-slate-400")"></i>
+                                <span>Việc làm đã lưu</span>
+                            </span>
+                            @if (savedCount > 0)
+                            {
+                                <span class="px-1.5 py-0.5 min-w-[20px] text-center rounded-full text-[10px] font-extrabold bg-emerald-600 text-white shadow-sm">@savedCount</span>
+                            }
+                        </a>
+                        <a href="/JobAlert" class="@(isAlerts ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="bell" class="w-4 h-4 @(isAlerts ? "text-primary" : "text-slate-400")"></i>
+                                <span>Thông báo việc làm</span>
+                            </span>
+                        </a>
+                        <a href="/Candidate/Dashboard/FollowedCompanies" class="@(isFollowed ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="building" class="w-4 h-4 @(isFollowed ? "text-primary" : "text-slate-400")"></i>
+                                <span>Công ty theo dõi</span>
+                            </span>
+                        </a>
+                    }
+
+                    <div class="pt-3 mt-3 border-t border-slate-100 space-y-1">
+                        <a href="/" class="flex items-center gap-3 px-3.5 py-2 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-xl font-semibold text-sm transition">
+                            <i data-lucide="home" class="w-4 h-4 text-slate-400"></i>
+                            <span>Về trang chủ</span>
+                        </a>
+                        <a href="/Auth/Logout" class="flex items-center gap-3 px-3.5 py-2 text-rose-600 hover:bg-rose-50 rounded-xl font-semibold text-sm transition">
+                            <i data-lucide="log-out" class="w-4 h-4 text-rose-500"></i>
+                            <span>Đăng xuất</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 min-w-0">
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="bg-emerald-50 border border-emerald-200 p-4 mb-6 rounded-2xl flex items-center gap-3 text-emerald-800">
+                    <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 flex-shrink-0"></i>
+                    <p class="text-sm font-semibold">@TempData["SuccessMessage"]</p>
+                </div>
+            }
+            @if (TempData["ErrorMessage"] != null)
+            {
+                <div class="bg-rose-50 border border-rose-200 p-4 mb-6 rounded-2xl flex items-center gap-3 text-rose-800">
+                    <i data-lucide="alert-circle" class="w-5 h-5 text-rose-600 flex-shrink-0"></i>
+                    <p class="text-sm font-semibold">@TempData["ErrorMessage"]</p>
+                </div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="bg-white border-t border-gray-200 mt-auto py-6">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500 font-medium">
+            &copy; 2026 NexusTalent Inc. All rights reserved. Nền tảng tuyển dụng thông minh.
+        </div>
+    </footer>
+
+    <partial name="_ToastNotification" />
+    <partial name="_ModernControlsScripts" />
+    @await RenderSectionAsync("Scripts", required: false)
+    <script>
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
+    </script>
+</body>
+</html>
