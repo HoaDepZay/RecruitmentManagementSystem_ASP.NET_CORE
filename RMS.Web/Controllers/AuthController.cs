@@ -85,6 +85,13 @@ namespace RMS.Web.Controllers
                         var comp = _unitOfWork.Companies.GetById(member.CompanyId);
                         if (comp != null)
                         {
+                            if (!string.Equals(comp.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
+                            {
+                                ViewBag.Error = string.Equals(comp.Status, "PENDING", StringComparison.OrdinalIgnoreCase)
+                                    ? "Hồ sơ Doanh nghiệp của bạn đang chờ Ban Quản trị phê duyệt."
+                                    : "Tài khoản Doanh nghiệp của bạn chưa được cấp quyền đăng nhập.";
+                                return View("Login");
+                            }
                             companyName = comp.CompanyName;
                             displayName = comp.CompanyName;
                         }
@@ -150,29 +157,19 @@ namespace RMS.Web.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> Register(string email, string password, string role, string fullName, string companyName, string taxCode)
+        public async Task<IActionResult> Register(RegisterDto dto)
         {
-            var registerDto = new RegisterDto
-            {
-                Email = email,
-                Password = password,
-                Role = role,
-                FullName = fullName,
-                CompanyName = companyName,
-                TaxCode = taxCode
-            };
-
-            var result = await _authService.RegisterAsync(registerDto);
+            var result = await _authService.RegisterAsync(dto);
             if (!result.Success)
             {
                 ViewBag.Error = result.Message;
-                ViewBag.Role = role;
+                ViewBag.Role = dto.Role;
                 return View();
             }
 
             ViewBag.Success = result.Message;
-            ViewBag.Email = email;
-            ViewBag.Role = role;
+            ViewBag.Email = dto.Email;
+            ViewBag.Role = dto.Role;
             ViewBag.Step = "VerifyOtp";
             return View();
         }
@@ -189,7 +186,16 @@ namespace RMS.Web.Controllers
                 return View("Register");
             }
 
-            ViewBag.Success = result.Message;
+            var user = _unitOfWork.Users.GetAll().FirstOrDefault(u => u.Email.ToLower() == email.Trim().ToLower());
+            if (user != null && string.Equals(user.Role, "EMPLOYER", StringComparison.OrdinalIgnoreCase))
+            {
+                ViewBag.Success = "Xác thực email thành công! Hồ sơ Doanh nghiệp của bạn đang được Ban Quản trị kiểm duyệt. Bạn sẽ có thể đăng nhập sau khi hồ sơ được phê duyệt.";
+            }
+            else
+            {
+                ViewBag.Success = result.Message;
+            }
+
             return View("Login");
         }
         

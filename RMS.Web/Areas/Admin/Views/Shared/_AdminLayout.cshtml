@@ -1,3 +1,9 @@
+@inject RMS.Core.Interfaces.IUnitOfWork UnitOfWork
+@{
+    var pendingCompaniesCount = UnitOfWork.Companies.GetAll().Count(c => !c.IsDeleted && c.Status == "PENDING");
+    var pendingReportsCount = UnitOfWork.JobReports.GetAll().Count(r => r.Status == "PENDING");
+    var currentPath = Context.Request.Path.Value ?? "";
+}
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -46,32 +52,43 @@
         </div>
         <div class="p-4 flex flex-col gap-1 flex-1 overflow-y-auto">
             <p class="text-xs font-bold text-red-300/50 uppercase tracking-wider mb-2 mt-4 px-2">Dashboard</p>
-            <a href="/Admin/Dashboard" class="flex items-center gap-3 px-3 py-2.5 bg-red-900 text-white rounded-xl font-medium shadow-sm">
+            <a href="/Admin/Dashboard" class="flex items-center gap-3 px-3 py-2.5 @(currentPath.Equals("/Admin/Dashboard", StringComparison.OrdinalIgnoreCase) || currentPath.Equals("/Admin", StringComparison.OrdinalIgnoreCase) ? "bg-red-900 text-white shadow-sm" : "text-red-200 hover:bg-red-900/50 hover:text-white") rounded-xl font-medium transition">
                 <i data-lucide="trending-up" class="w-5 h-5 text-red-200"></i>
                 <span>Thống kê chung</span>
             </a>
             
             <p class="text-xs font-bold text-red-300/50 uppercase tracking-wider mb-2 mt-6 px-2">Kiểm duyệt</p>
-            <a href="/Admin/Companies" class="flex items-center justify-between px-3 py-2.5 hover:bg-red-900/50 hover:text-white rounded-xl transition">
+            <a href="/Admin/EmployerRequest" class="flex items-center justify-between px-3 py-2.5 @(currentPath.Contains("/Admin/EmployerRequest") || currentPath.Contains("/Admin/Companies") ? "bg-red-900 text-white shadow-sm" : "text-red-200 hover:bg-red-900/50 hover:text-white") rounded-xl transition">
                 <span class="flex items-center gap-3">
                     <i data-lucide="building-2" class="w-5 h-5 text-red-300"></i>
-                    <span>C.ty chờ duyệt</span>
+                    <span>Duyệt Doanh nghiệp</span>
                 </span>
-                <span class="bg-red-600 text-white text-xs px-2 py-0.5 rounded-full font-bold">5</span>
+                @if (pendingCompaniesCount > 0)
+                {
+                    <span class="bg-amber-500 text-gray-950 text-xs px-2 py-0.5 rounded-full font-black">@pendingCompaniesCount</span>
+                }
             </a>
-            <a href="/Admin/Jobs" class="flex items-center gap-3 px-3 py-2.5 hover:bg-red-900/50 hover:text-white rounded-xl transition">
+
+            <a href="/Admin/JobReport" class="flex items-center justify-between px-3 py-2.5 @(currentPath.Contains("/Admin/JobReport") ? "bg-red-900 text-white shadow-sm" : "text-red-200 hover:bg-red-900/50 hover:text-white") rounded-xl transition">
+                <span class="flex items-center gap-3">
+                    <i data-lucide="shield-alert" class="w-5 h-5 text-red-300"></i>
+                    <span>Báo cáo Việc làm</span>
+                </span>
+                @if (pendingReportsCount > 0)
+                {
+                    <span class="bg-rose-500 text-white text-xs px-2 py-0.5 rounded-full font-black">@pendingReportsCount</span>
+                }
+            </a>
+
+            <a href="/Admin/JobApproval" class="flex items-center gap-3 px-3 py-2.5 @(currentPath.Contains("/Admin/JobApproval") || currentPath.Contains("/Admin/Jobs") ? "bg-red-900 text-white shadow-sm" : "text-red-200 hover:bg-red-900/50 hover:text-white") rounded-xl transition">
                 <i data-lucide="briefcase" class="w-5 h-5 text-red-300"></i>
                 <span>Quản lý Việc làm</span>
             </a>
             
             <p class="text-xs font-bold text-red-300/50 uppercase tracking-wider mb-2 mt-6 px-2">Hệ thống</p>
-            <a href="/Admin/Users" class="flex items-center gap-3 px-3 py-2.5 hover:bg-red-900/50 hover:text-white rounded-xl transition">
+            <a href="/Admin/UserManage" class="flex items-center gap-3 px-3 py-2.5 @(currentPath.Contains("/Admin/User") ? "bg-red-900 text-white shadow-sm" : "text-red-200 hover:bg-red-900/50 hover:text-white") rounded-xl transition">
                 <i data-lucide="users" class="w-5 h-5 text-red-300"></i>
                 <span>Tài khoản Users</span>
-            </a>
-            <a href="#" class="flex items-center gap-3 px-3 py-2.5 hover:bg-red-900/50 hover:text-white rounded-xl transition">
-                <i data-lucide="settings" class="w-5 h-5 text-red-300"></i>
-                <span>Master Data</span>
             </a>
         </div>
         <div class="p-4 border-t border-red-900/60 flex flex-col gap-2">
@@ -103,6 +120,7 @@
         </div>
     </main>
     <partial name="_ModernControlsScripts" />
+    <partial name="_ToastNotification" />
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

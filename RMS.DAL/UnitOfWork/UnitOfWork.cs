@@ -29,6 +29,7 @@ namespace RMS.DAL.UnitOfWork
         public IGenericRepository<Application> Applications { get; private set; }
         public IGenericRepository<ApplicationHistory> ApplicationHistories { get; private set; }
         public IGenericRepository<Notification> Notifications { get; private set; }
+        public IGenericRepository<JobReport> JobReports { get; private set; }
 
         public UnitOfWork(AppDbContext context)
         {
@@ -54,6 +55,7 @@ namespace RMS.DAL.UnitOfWork
             Applications = new GenericRepository<Application>(_context);
             ApplicationHistories = new GenericRepository<ApplicationHistory>(_context);
             Notifications = new GenericRepository<Notification>(_context);
+            JobReports = new GenericRepository<JobReport>(_context);
         }
 
         public int Complete()

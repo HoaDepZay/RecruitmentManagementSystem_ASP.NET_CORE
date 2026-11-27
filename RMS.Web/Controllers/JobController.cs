@@ -113,6 +113,58 @@ namespace RMS.Web.Controllers
             return Json(new { success = result.Success, message = result.Message, isSaved = result.Data });
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Report(int jobId, string reason, string description, string reporterEmail, string reporterName)
+        {
+            var job = _unitOfWork.Jobs.GetById(jobId);
+            if (job == null || job.IsDeleted)
+            {
+                if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+                {
+                    return Json(new { success = false, message = "Bài đăng tuyển dụng không tồn tại hoặc đã bị xóa." });
+                }
+                TempData["Error"] = "Bài đăng tuyển dụng không tồn tại hoặc đã bị xóa.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var userId = GetCurrentUserId();
+            var user = userId.HasValue ? _unitOfWork.Users.GetById(userId.Value) : null;
+
+            var email = !string.IsNullOrWhiteSpace(reporterEmail)
+                ? reporterEmail.Trim()
+                : (user?.Email ?? "anonymous@rms.local");
+
+            var name = !string.IsNullOrWhiteSpace(reporterName)
+                ? reporterName.Trim()
+                : (User.Identity.IsAuthenticated ? User.Identity.Name : "Ẩn danh");
+
+            var report = new RMS.Core.Entities.JobReport
+            {
+                JobId = jobId,
+                ReporterUserId = userId,
+                ReporterEmail = email,
+                ReporterName = name,
+                Reason = string.IsNullOrWhiteSpace(reason) ? "OTHER" : reason.Trim().ToUpper(),
+                Description = string.IsNullOrWhiteSpace(description) ? "Người dùng báo cáo vi phạm" : description.Trim(),
+                Status = "PENDING",
+                CreatedAt = DateTime.Now
+            };
+
+            _unitOfWork.JobReports.Add(report);
+            _unitOfWork.Complete();
+
+            var message = "Cảm ơn bạn đã gửi phản ánh! Ban Quản trị RMS sẽ xem xét và xử lý trong thời gian sớm nhất.";
+
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+            {
+                return Json(new { success = true, message = message });
+            }
+
+            TempData["Success"] = message;
+            return RedirectToAction(nameof(Detail), new { id = jobId });
+        }
+
         private int? GetCurrentUserId()
         {
             var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;

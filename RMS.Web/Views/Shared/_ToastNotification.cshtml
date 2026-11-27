@@ -71,13 +71,14 @@
 
     // Auto trigger on TempData
     document.addEventListener('DOMContentLoaded', function () {
-        @if (TempData["SuccessMessage"] != null)
-        {
-            <text>window.showToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["SuccessMessage"].ToString())), 'success');</text>
+        var successMsg = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["Success"]?.ToString() ?? TempData["SuccessMessage"]?.ToString()));
+        if (successMsg) {
+            window.showToast(successMsg, 'success');
         }
-        @if (TempData["ErrorMessage"] != null)
-        {
-            <text>window.showToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["ErrorMessage"].ToString())), 'error');</text>
+
+        var errorMsg = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["Error"]?.ToString() ?? TempData["ErrorMessage"]?.ToString()));
+        if (errorMsg) {
+            window.showToast(errorMsg, 'error');
         }
     });
 </script>

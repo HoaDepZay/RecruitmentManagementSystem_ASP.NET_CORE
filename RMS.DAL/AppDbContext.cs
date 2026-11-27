@@ -30,6 +30,7 @@ namespace RMS.DAL
         public DbSet<Application> Applications { get; set; }
         public DbSet<ApplicationHistory> ApplicationHistories { get; set; }
         public DbSet<Notification> Notifications { get; set; }
+        public DbSet<JobReport> JobReports { get; set; }
 
         protected override void OnModelCreating(DbModelBuilder modelBuilder)
         {

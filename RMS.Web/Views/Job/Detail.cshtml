@@ -8,6 +8,7 @@
 
 <div class="space-y-6" x-data="{
     showApplyModal: false,
+    showReportModal: false,
     isSaved: @(Model.IsSaved ? "true" : "false"),
     async toggleSave(jobId) {
         try {
@@ -128,6 +129,11 @@
                     <button @@click="toggleSave(@Model.Id)" class="border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold px-6 py-2.5 rounded-xl transition flex items-center justify-center gap-2 text-sm shadow-2xs">
                         <i data-lucide="heart" class="w-4 h-4" :class="isSaved ? 'text-rose-500 fill-rose-500' : 'text-slate-400'"></i>
                         <span x-text="isSaved ? 'Đã lưu việc làm' : 'Lưu tin'"></span>
+                    </button>
+
+                    <button type="button" @@click="showReportModal = true" class="text-xs text-slate-400 hover:text-rose-600 transition flex items-center justify-center gap-1.5 py-1 font-medium">
+                        <i data-lucide="flag" class="w-3.5 h-3.5"></i>
+                        <span>Báo cáo tin vi phạm</span>
                     </button>
                 </div>
             </div>
@@ -283,6 +289,87 @@
                     <button type="submit" class="inline-flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-xs hover:shadow transition">
                         <i data-lucide="send" class="w-4 h-4"></i>
                         <span>Xác nhận gửi hồ sơ</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL BÁO CÁO VI PHẠM (ALPINE.JS) -->
+    <div x-show="showReportModal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" style="display: none;">
+        <div @@click.away="showReportModal = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5 text-rose-600">
+                    <div class="w-10 h-10 rounded-xl bg-rose-50 flex items-center justify-center text-rose-600">
+                        <i data-lucide="shield-alert" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">Báo Cáo Tin Tuyển Dụng Vi Phạm</h3>
+                        <p class="text-xs text-slate-500 truncate max-w-xs">@Model.Title</p>
+                    </div>
+                </div>
+                <button @@click="showReportModal = false" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form action="/Job/Report" method="post" class="space-y-4">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="jobId" value="@Model.Id" />
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Hành vi vi phạm</label>
+                    <div class="space-y-2 text-sm">
+                        <label class="flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                            <input type="radio" name="reason" value="FRAUD" checked class="text-rose-600 focus:ring-rose-500">
+                            <span class="font-medium text-slate-800">Lừa đảo / Đa cấp / Chiếm đoạt</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                            <input type="radio" name="reason" value="FEES" class="text-rose-600 focus:ring-rose-500">
+                            <span class="font-medium text-slate-800">Yêu cầu đóng tiền / Đặt cọc phí tuyển dụng</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                            <input type="radio" name="reason" value="INACCURATE" class="text-rose-600 focus:ring-rose-500">
+                            <span class="font-medium text-slate-800">Sai lệch thông tin công ty / Mức lương ảo</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                            <input type="radio" name="reason" value="INAPPROPRIATE" class="text-rose-600 focus:ring-rose-500">
+                            <span class="font-medium text-slate-800">Nội dung phản cảm, thô tục, phân biệt đối xử</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+                            <input type="radio" name="reason" value="OTHER" class="text-rose-600 focus:ring-rose-500">
+                            <span class="font-medium text-slate-800">Lý do khác</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mô tả cụ thể hành vi vi phạm</label>
+                    <textarea name="description" rows="3" required placeholder="Vui lòng nêu chi tiết hành vi sai phạm, bằng chứng nếu có..."
+                              class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-rose-500/30 focus:border-rose-600 outline-none transition"></textarea>
+                </div>
+
+                @if (!isAuth)
+                {
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Email của bạn</label>
+                            <input type="email" name="reporterEmail" required placeholder="email@example.com"
+                                   class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-rose-500/30 focus:border-rose-600 outline-none" />
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Họ tên (tùy chọn)</label>
+                            <input type="text" name="reporterName" placeholder="Nguyễn Văn A"
+                                   class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-rose-500/30 focus:border-rose-600 outline-none" />
+                        </div>
+                    </div>
+                }
+
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                    <button type="button" @@click="showReportModal = false" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl">Hủy</button>
+                    <button type="submit" class="inline-flex items-center gap-2 px-6 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold rounded-xl shadow-xs hover:shadow transition">
+                        <i data-lucide="flag" class="w-4 h-4"></i>
+                        <span>Gửi báo cáo</span>
                     </button>
                 </div>
             </form>

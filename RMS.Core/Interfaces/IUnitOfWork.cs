@@ -25,6 +25,7 @@ namespace RMS.Core.Interfaces
         IGenericRepository<Application> Applications { get; }
         IGenericRepository<ApplicationHistory> ApplicationHistories { get; }
         IGenericRepository<Notification> Notifications { get; }
+        IGenericRepository<JobReport> JobReports { get; }
 
         int Complete();
     }

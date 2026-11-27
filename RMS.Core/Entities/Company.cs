@@ -37,6 +37,15 @@ namespace RMS.Core.Entities
         [MaxLength(255)]
         public string Website { get; set; }
 
+        [MaxLength(50)]
+        public string Phone { get; set; }
+
+        [MaxLength(255)]
+        public string ContactName { get; set; }
+
+        [MaxLength(1000)]
+        public string RejectionReason { get; set; }
+
         [MaxLength(500)]
         public string LogoUrl { get; set; }
 

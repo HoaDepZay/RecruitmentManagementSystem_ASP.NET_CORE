@@ -1,0 +1,428 @@
+@model RMS.Web.Areas.Admin.Models.JobReportIndexViewModel
+@{
+    ViewData["Title"] = "Kiểm duyệt Báo cáo Vi phạm Việc làm";
+}
+
+<div x-data="{
+    blockModalOpen: false,
+    selectedReportId: null,
+    selectedJobTitle: '',
+    selectedCompanyName: '',
+    adminNote: '',
+    detailModalOpen: false,
+    reportDetail: null,
+    loadingDetail: false,
+
+    openBlockModal(id, title, comp) {
+        this.selectedReportId = id;
+        this.selectedJobTitle = title;
+        this.selectedCompanyName = comp;
+        this.adminNote = 'Xác minh vi phạm quy chế sàn: gỡ bỏ bài đăng tuyển dụng.';
+        this.blockModalOpen = true;
+    },
+
+    setAdminNote(text) {
+        this.adminNote = text;
+    },
+
+    async openDetailModal(id) {
+        this.detailModalOpen = true;
+        this.loadingDetail = true;
+        this.reportDetail = null;
+        try {
+            const res = await fetch(`/Admin/JobReport/Detail/${id}`);
+            const data = await res.json();
+            if (data.success) {
+                this.reportDetail = data.data;
+            }
+        } catch (e) {
+            console.error('Error fetching detail', e);
+        } finally {
+            this.loadingDetail = false;
+        }
+    }
+}" class="space-y-6">
+
+    <!-- Header & Search -->
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2.5">
+                <i data-lucide="shield-alert" class="w-7 h-7 text-red-700"></i>
+                <span>Kiểm duyệt Báo cáo Vi phạm Việc làm</span>
+            </h1>
+            <p class="text-sm text-gray-500 mt-1">Xử lý phản ánh từ ứng viên, bảo vệ an toàn thị trường tuyển dụng và minh bạch thông tin.</p>
+        </div>
+
+        <!-- Search Bar -->
+        <form method="GET" action="/Admin/JobReport" class="flex items-center gap-2 max-w-md w-full">
+            <input type="hidden" name="status" value="@Model.CurrentStatus" />
+            <div class="relative flex-1">
+                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                </div>
+                <input type="text" name="q" value="@Model.SearchQuery" placeholder="Tìm theo tên việc làm, cty, email..."
+                       class="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-600 focus:border-red-600 transition shadow-xs" />
+                @if (!string.IsNullOrEmpty(Model.SearchQuery))
+                {
+                    <a href="/Admin/JobReport?status=@Model.CurrentStatus" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </a>
+                }
+            </div>
+            <button type="submit" class="px-4 py-2.5 bg-red-800 text-white rounded-xl text-sm font-semibold hover:bg-red-900 transition flex items-center gap-1.5 shadow-xs">
+                <span>Tìm</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- Status Tabs -->
+    <div class="flex flex-wrap items-center gap-2 border-b border-gray-200 pb-3">
+        <a href="/Admin/JobReport?status=PENDING@(string.IsNullOrEmpty(Model.SearchQuery) ? "" : $"&q={Model.SearchQuery}")"
+           class="px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 @(Model.CurrentStatus == "PENDING" ? "bg-amber-100 text-amber-900 shadow-xs" : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200")">
+            <i data-lucide="clock" class="w-4 h-4 text-amber-600"></i>
+            <span>Chờ xử lý</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-black @(Model.CurrentStatus == "PENDING" ? "bg-amber-200 text-amber-900" : "bg-gray-100 text-gray-700")">@Model.PendingCount</span>
+        </a>
+
+        <a href="/Admin/JobReport?status=RESOLVED@(string.IsNullOrEmpty(Model.SearchQuery) ? "" : $"&q={Model.SearchQuery}")"
+           class="px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 @(Model.CurrentStatus == "RESOLVED" ? "bg-emerald-100 text-emerald-900 shadow-xs" : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200")">
+            <i data-lucide="check-check" class="w-4 h-4 text-emerald-600"></i>
+            <span>Đã xử lý (Khóa tin)</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-black @(Model.CurrentStatus == "RESOLVED" ? "bg-emerald-200 text-emerald-900" : "bg-gray-100 text-gray-700")">@Model.ResolvedCount</span>
+        </a>
+
+        <a href="/Admin/JobReport?status=DISMISSED@(string.IsNullOrEmpty(Model.SearchQuery) ? "" : $"&q={Model.SearchQuery}")"
+           class="px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 @(Model.CurrentStatus == "DISMISSED" ? "bg-gray-200 text-gray-900 shadow-xs" : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200")">
+            <i data-lucide="shield-minus" class="w-4 h-4 text-gray-600"></i>
+            <span>Đã bác bỏ</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-black @(Model.CurrentStatus == "DISMISSED" ? "bg-gray-300 text-gray-900" : "bg-gray-100 text-gray-700")">@Model.DismissedCount</span>
+        </a>
+
+        <a href="/Admin/JobReport?status=ALL@(string.IsNullOrEmpty(Model.SearchQuery) ? "" : $"&q={Model.SearchQuery}")"
+           class="px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-2 @(Model.CurrentStatus == "ALL" ? "bg-gray-900 text-white shadow-xs" : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200")">
+            <i data-lucide="layers" class="w-4 h-4"></i>
+            <span>Tất cả</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-black @(Model.CurrentStatus == "ALL" ? "bg-gray-700 text-white" : "bg-gray-100 text-gray-700")">@Model.AllCount</span>
+        </a>
+    </div>
+
+    <!-- Table List -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+        @if (!Model.Reports.Any())
+        {
+            <div class="p-12 text-center">
+                <div class="w-16 h-16 rounded-2xl bg-gray-50 text-gray-400 mx-auto flex items-center justify-center mb-3">
+                    <i data-lucide="check-circle-2" class="w-8 h-8 text-emerald-500"></i>
+                </div>
+                <h3 class="text-base font-bold text-gray-800">Không có báo cáo vi phạm nào</h3>
+                <p class="text-sm text-gray-500 mt-1">Hệ thống đang hoạt động ổn định và không ghi nhận vi phạm nào trong mục này.</p>
+            </div>
+        }
+        else
+        {
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-gray-50/80 border-b border-gray-200 text-gray-600 text-xs font-bold uppercase tracking-wider">
+                            <th class="py-3.5 px-4">Bài tuyển dụng bị báo cáo</th>
+                            <th class="py-3.5 px-4">Hành vi vi phạm</th>
+                            <th class="py-3.5 px-4">Người báo cáo</th>
+                            <th class="py-3.5 px-4">Nội dung phản ánh</th>
+                            <th class="py-3.5 px-4">Thời gian</th>
+                            <th class="py-3.5 px-4 text-center">Trạng thái</th>
+                            <th class="py-3.5 px-4 text-right">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @foreach (var r in Model.Reports)
+                        {
+                            <tr class="hover:bg-gray-50/60 transition group">
+                                <!-- Job & Company -->
+                                <td class="py-4 px-4 max-w-[240px]">
+                                    <div class="min-w-0">
+                                        <a href="/Job/Detail/@r.JobId" target="_blank" class="font-bold text-gray-900 group-hover:text-red-700 transition hover:underline truncate block" title="@r.JobTitle">
+                                            @r.JobTitle
+                                        </a>
+                                        <p class="text-xs text-gray-500 flex items-center gap-1 mt-0.5 truncate" title="@r.CompanyName">
+                                            <i data-lucide="building-2" class="w-3 h-3 text-gray-400 flex-shrink-0"></i>
+                                            <span>@r.CompanyName</span>
+                                        </p>
+                                        @if (r.JobStatus == "BLOCKED")
+                                        {
+                                            <span class="inline-block mt-1 text-[10px] font-black uppercase text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded">
+                                                Bài đăng đã bị khóa
+                                            </span>
+                                        }
+                                    </div>
+                                </td>
+
+                                <!-- Reason -->
+                                <td class="py-4 px-4 whitespace-nowrap">
+                                    @{
+                                        var badgeColor = r.Reason switch
+                                        {
+                                            "FRAUD" => "bg-rose-100 text-rose-800 border-rose-200",
+                                            "FEES" => "bg-orange-100 text-orange-800 border-orange-200",
+                                            "INACCURATE" => "bg-amber-100 text-amber-800 border-amber-200",
+                                            "INAPPROPRIATE" => "bg-purple-100 text-purple-800 border-purple-200",
+                                            _ => "bg-blue-100 text-blue-800 border-blue-200"
+                                        };
+                                    }
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold border @badgeColor">
+                                        @r.ReasonText
+                                    </span>
+                                </td>
+
+                                <!-- Reporter -->
+                                <td class="py-4 px-4 whitespace-nowrap">
+                                    <div>
+                                        <p class="font-semibold text-gray-900">@(string.IsNullOrEmpty(r.ReporterName) ? "Ẩn danh" : r.ReporterName)</p>
+                                        <p class="text-xs text-gray-500 font-mono mt-0.5">@r.ReporterEmail</p>
+                                    </div>
+                                </td>
+
+                                <!-- Description -->
+                                <td class="py-4 px-4 max-w-[260px]">
+                                    <p class="text-xs text-gray-700 line-clamp-2 leading-relaxed" title="@r.Description">
+                                        @r.Description
+                                    </p>
+                                </td>
+
+                                <!-- Time -->
+                                <td class="py-4 px-4 whitespace-nowrap text-xs text-gray-500">
+                                    <p class="font-semibold text-gray-700">@r.CreatedAt.ToString("dd/MM/yyyy")</p>
+                                    <p class="text-[11px] text-gray-400">@r.CreatedAt.ToString("HH:mm")</p>
+                                </td>
+
+                                <!-- Status Badge -->
+                                <td class="py-4 px-4 text-center whitespace-nowrap">
+                                    @if (r.Status == "PENDING")
+                                    {
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                            <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-500"></i>
+                                            <span>Chờ xử lý</span>
+                                        </span>
+                                    }
+                                    else if (r.Status == "RESOLVED")
+                                    {
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            <i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-500"></i>
+                                            <span>Đã xử lý (Khóa)</span>
+                                        </span>
+                                    }
+                                    else if (r.Status == "DISMISSED")
+                                    {
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-700 border border-gray-200">
+                                            <i data-lucide="shield-minus" class="w-3.5 h-3.5 text-gray-400"></i>
+                                            <span>Đã bác bỏ</span>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600">
+                                            @r.Status
+                                        </span>
+                                    }
+                                </td>
+
+                                <!-- Actions -->
+                                <td class="py-4 px-4 text-right whitespace-nowrap">
+                                    <div class="flex items-center justify-end gap-1.5">
+                                        <!-- Xem chi tiết -->
+                                        <button type="button" @@click="openDetailModal(@r.Id)"
+                                                class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition" title="Xem chi tiết báo cáo">
+                                            <i data-lucide="eye" class="w-4 h-4"></i>
+                                        </button>
+
+                                        @if (r.Status == "PENDING")
+                                        {
+                                            <!-- Khóa bài đăng -->
+                                            <button type="button" @@click="openBlockModal(@r.Id, '@r.JobTitle.Replace("'", "\\'")', '@r.CompanyName.Replace("'", "\\'")')"
+                                                    class="inline-flex items-center gap-1 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold transition shadow-xs">
+                                                <i data-lucide="shield-ban" class="w-3.5 h-3.5"></i>
+                                                <span>Khóa tin</span>
+                                            </button>
+
+                                            <!-- Bác bỏ báo cáo -->
+                                            <form method="POST" action="/Admin/JobReport/Dismiss" class="inline" onsubmit="return confirm('Bạn có chắc chắn muốn bác bỏ báo cáo này?');">
+                                                <input type="hidden" name="reportId" value="@r.Id" />
+                                                <input type="hidden" name="adminNote" value="Báo cáo không có căn cứ xác định vi phạm." />
+                                                <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 rounded-lg text-xs font-semibold transition shadow-xs">
+                                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                                    <span>Bác bỏ</span>
+                                                </button>
+                                            </form>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <!-- Block Job Modal -->
+    <div x-show="blockModalOpen" style="display: none;"
+         class="fixed inset-0 z-50 overflow-y-auto bg-gray-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div @@click.away="blockModalOpen = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+                <h3 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center">
+                        <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                    </div>
+                    <span>Khóa bài đăng tuyển dụng vi phạm</span>
+                </h3>
+                <button type="button" @@click="blockModalOpen = false" class="text-gray-400 hover:text-gray-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="bg-rose-50 border border-rose-200/80 rounded-xl p-3.5 text-xs text-rose-900 space-y-1">
+                <p>Khóa bài tuyển dụng: <strong class="text-rose-950 font-bold" x-text="selectedJobTitle"></strong></p>
+                <p>Doanh nghiệp: <span class="font-semibold" x-text="selectedCompanyName"></span></p>
+                <p class="text-rose-700 text-[11px] pt-1 border-t border-rose-200/60">
+                    Hành động này sẽ hạ bài viết ngay lập tức khỏi cổng tuyển dụng và gửi thông báo cảnh báo đến Nhà tuyển dụng.
+                </p>
+            </div>
+
+            <!-- Gợi ý ghi chú nhanh -->
+            <div class="space-y-1.5">
+                <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Lý do xử lý mẫu:</span>
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" @@click="setAdminNote('Thu tiền / lệ phí hồ sơ của ứng viên trái quy định sàn.')"
+                            class="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs text-gray-700 font-medium transition">
+                        Thu phí trái phép
+                    </button>
+                    <button type="button" @@click="setAdminNote('Thông tin tuyển dụng có dấu hiệu lừa đảo / kinh doanh đa cấp.')"
+                            class="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs text-gray-700 font-medium transition">
+                        Dấu hiệu lừa đảo
+                    </button>
+                    <button type="button" @@click="setAdminNote('Mô tả công việc sai lệch với thực tế phỏng vấn.')"
+                            class="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs text-gray-700 font-medium transition">
+                        Sai lệch mô tả
+                    </button>
+                </div>
+            </div>
+
+            <form method="POST" action="/Admin/JobReport/BlockJob" class="space-y-4">
+                <input type="hidden" name="reportId" :value="selectedReportId" />
+                <div>
+                    <label for="adminNoteInput" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Ghi chú xử lý của Quản trị viên</label>
+                    <textarea id="adminNoteInput" name="adminNote" x-model="adminNote" rows="3" required
+                              class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 focus:border-rose-500 transition"
+                              placeholder="Nhập ghi chú xử lý vi phạm..."></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-gray-100">
+                    <button type="button" @@click="blockModalOpen = false" class="px-4 py-2 rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-100 transition">
+                        Hủy bỏ
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white transition flex items-center gap-1.5 shadow-xs">
+                        <i data-lucide="shield-ban" class="w-4 h-4"></i>
+                        <span>Xác nhận khóa bài đăng</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Detail Modal -->
+    <div x-show="detailModalOpen" style="display: none;"
+         class="fixed inset-0 z-50 overflow-y-auto bg-gray-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div @@click.away="detailModalOpen = false" class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-gray-100 space-y-5">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+                <h3 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <i data-lucide="file-warning" class="w-5 h-5 text-red-700"></i>
+                    <span>Chi tiết Báo cáo Vi phạm</span>
+                </h3>
+                <button type="button" @@click="detailModalOpen = false" class="text-gray-400 hover:text-gray-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div x-show="loadingDetail" class="py-12 text-center text-gray-500 text-sm">
+                <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-red-700 mb-2"></div>
+                <p>Đang tải thông tin báo cáo...</p>
+            </div>
+
+            <template x-if="!loadingDetail && reportDetail">
+                <div class="space-y-4 text-sm">
+                    <!-- Job Info -->
+                    <div class="bg-gray-50 p-4 rounded-xl border border-gray-200/80 space-y-2">
+                        <span class="text-xs text-gray-500 font-bold uppercase tracking-wider block">Bài tuyển dụng liên quan</span>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h4 class="font-bold text-gray-900 text-base" x-text="reportDetail.jobTitle"></h4>
+                                <p class="text-xs text-gray-600 mt-0.5">
+                                    Công ty: <strong x-text="reportDetail.companyName"></strong> (MST: <span x-text="reportDetail.companyTaxCode || 'N/A'"></span>)
+                                </p>
+                            </div>
+                            <a :href="'/Job/Detail/' + reportDetail.jobId" target="_blank"
+                               class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-semibold transition border border-blue-200">
+                                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                                <span>Xem tin đăng</span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Reporter Info & Violation -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50 p-4 rounded-xl border border-gray-200/80">
+                        <div>
+                            <span class="text-xs text-gray-500 font-bold uppercase tracking-wider">Phân loại vi phạm:</span>
+                            <p class="font-bold text-rose-700 mt-0.5" x-text="reportDetail.reasonText"></p>
+                        </div>
+                        <div>
+                            <span class="text-xs text-gray-500 font-bold uppercase tracking-wider">Thời gian gửi:</span>
+                            <p class="font-semibold text-gray-800 mt-0.5" x-text="reportDetail.createdAt"></p>
+                        </div>
+                        <div>
+                            <span class="text-xs text-gray-500 font-bold uppercase tracking-wider">Người báo cáo:</span>
+                            <p class="font-semibold text-gray-900 mt-0.5" x-text="reportDetail.reporterName || 'Ẩn danh'"></p>
+                        </div>
+                        <div>
+                            <span class="text-xs text-gray-500 font-bold uppercase tracking-wider">Email liên hệ:</span>
+                            <p class="font-mono text-gray-800 mt-0.5" x-text="reportDetail.reporterEmail"></p>
+                        </div>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="space-y-1">
+                        <span class="text-xs text-gray-500 font-bold uppercase tracking-wider block">Mô tả vi phạm từ người dùng:</span>
+                        <div class="bg-amber-50/60 border border-amber-200/80 p-3.5 rounded-xl text-gray-800 text-sm whitespace-pre-line leading-relaxed"
+                             x-text="reportDetail.description"></div>
+                    </div>
+
+                    <!-- Admin Note if Resolved/Dismissed -->
+                    <template x-if="reportDetail.adminNote">
+                        <div class="space-y-1">
+                            <span class="text-xs text-gray-500 font-bold uppercase tracking-wider block">Ghi chú xử lý của Quản trị viên:</span>
+                            <div class="bg-gray-100 border border-gray-200 p-3.5 rounded-xl text-gray-800 text-xs italic"
+                                 x-text="reportDetail.adminNote"></div>
+                        </div>
+                    </template>
+
+                    <!-- Modal Actions -->
+                    <div class="flex items-center justify-between pt-3 border-t border-gray-100">
+                        <span class="text-xs text-gray-500">Mã báo cáo: #<strong x-text="reportDetail.id"></strong></span>
+                        <button type="button" @@click="detailModalOpen = false" class="px-5 py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-xl text-sm font-bold transition">
+                            Đóng
+                        </button>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide) {
+                window.lucide.createIcons();
+            }
+        });
+    </script>
+}

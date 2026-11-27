@@ -95,6 +95,12 @@ namespace RMS.BLL.Services
                 return new AuthResultDto { Success = false, Message = "Tài khoản của bạn đang bị khóa hoặc chưa kích hoạt." };
             }
 
+            var employerCheck = ValidateEmployerApproval(user);
+            if (!employerCheck.Allowed)
+            {
+                return new AuthResultDto { Success = false, Message = employerCheck.Message };
+            }
+
             var jti = Guid.NewGuid().ToString();
             var accessToken = GenerateAccessToken(user, jti);
             var refreshToken = GenerateRefreshToken();
@@ -139,6 +145,12 @@ namespace RMS.BLL.Services
             if (validOtp == null)
             {
                 return new AuthResultDto { Success = false, Message = "Mã OTP không chính xác hoặc đã hết hạn." };
+            }
+
+            var employerCheck = ValidateEmployerApproval(user);
+            if (!employerCheck.Allowed)
+            {
+                return new AuthResultDto { Success = false, Message = employerCheck.Message };
             }
 
             validOtp.IsUsed = true;
@@ -249,6 +261,8 @@ namespace RMS.BLL.Services
                         TaxCode = string.IsNullOrWhiteSpace(dto.TaxCode) ? "TAX-" + Guid.NewGuid().ToString().Substring(0, 8) : dto.TaxCode,
                         Address = string.IsNullOrWhiteSpace(dto.Address) ? "Việt Nam" : dto.Address,
                         Website = dto.Website,
+                        Phone = dto.Phone,
+                        ContactName = dto.FullName,
                         BusinessLicenseUrl = string.IsNullOrWhiteSpace(dto.BusinessLicenseUrl) ? "/uploads/licenses/pending.pdf" : dto.BusinessLicenseUrl,
                         Status = "PENDING", // Doanh nghiệp cần Admin phê duyệt
                         IsDeleted = false,
@@ -324,6 +338,12 @@ namespace RMS.BLL.Services
             if (validOtp == null)
             {
                 return new AuthResultDto { Success = false, Message = "Mã OTP không chính xác hoặc đã hết hạn." };
+            }
+
+            var employerCheck = ValidateEmployerApproval(user);
+            if (!employerCheck.Allowed)
+            {
+                return new AuthResultDto { Success = false, Message = employerCheck.Message };
             }
 
             validOtp.IsUsed = true;
@@ -576,6 +596,49 @@ namespace RMS.BLL.Services
             using var rng = RandomNumberGenerator.Create();
             rng.GetBytes(randomNumber);
             return Convert.ToBase64String(randomNumber);
+        }
+
+        private (bool Allowed, string Message) ValidateEmployerApproval(User user)
+        {
+            if (!string.Equals(user.Role, "EMPLOYER", StringComparison.OrdinalIgnoreCase))
+            {
+                return (true, null);
+            }
+
+            var member = _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(cm => cm.UserId == user.Id);
+            if (member == null)
+            {
+                return (false, "Không tìm thấy thông tin Doanh nghiệp liên kết với tài khoản này.");
+            }
+
+            var company = _unitOfWork.Companies.GetById(member.CompanyId);
+            if (company == null || company.IsDeleted)
+            {
+                return (false, "Hồ sơ Doanh nghiệp không tồn tại hoặc đã bị xóa.");
+            }
+
+            if (string.Equals(company.Status, "PENDING", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, "Hồ sơ đăng ký Doanh nghiệp của bạn đang chờ Ban Quản trị phê duyệt. Vui lòng quay lại sau khi hồ sơ được duyệt!");
+            }
+
+            if (string.Equals(company.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
+            {
+                var reason = !string.IsNullOrWhiteSpace(company.RejectionReason) ? $" Lý do: {company.RejectionReason}." : "";
+                return (false, $"Hồ sơ đăng ký Doanh nghiệp của bạn đã bị từ chối phê duyệt.{reason} Vui lòng liên hệ ban quản trị để được hỗ trợ.");
+            }
+
+            if (string.Equals(company.Status, "BLOCKED", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, "Tài khoản Doanh nghiệp của bạn đã bị khóa hoặc tạm dừng hoạt động trên hệ thống.");
+            }
+
+            if (!string.Equals(company.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, $"Tài khoản Doanh nghiệp chưa đủ điều kiện đăng nhập (Trạng thái: {company.Status}).");
+            }
+
+            return (true, null);
         }
     }
 }
