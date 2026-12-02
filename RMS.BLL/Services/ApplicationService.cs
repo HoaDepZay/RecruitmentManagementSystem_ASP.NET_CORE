@@ -225,6 +225,123 @@ namespace RMS.BLL.Services
             return result.OrderByDescending(a => a.AppliedAt).ToList();
         }
 
+        public Task<List<JobApplicationItemDto>> GetCompanyApplicationsAsync(int companyId, int? jobId = null, string statusFilter = null, string keyword = null)
+        {
+            var companyJobs = _unitOfWork.Jobs.GetAll()
+                .Where(j => j.CompanyId == companyId && !j.IsDeleted)
+                .ToList();
+
+            if (jobId.HasValue && jobId.Value > 0)
+            {
+                companyJobs = companyJobs.Where(j => j.Id == jobId.Value).ToList();
+            }
+
+            var jobDict = companyJobs.ToDictionary(j => j.Id);
+            var jobIds = jobDict.Keys.ToList();
+            if (!jobIds.Any())
+            {
+                return Task.FromResult(new List<JobApplicationItemDto>());
+            }
+
+            var apps = _unitOfWork.Applications.GetAll()
+                .Where(a => jobIds.Contains(a.JobId) && !a.IsDeleted)
+                .ToList();
+
+            if (!string.IsNullOrWhiteSpace(statusFilter))
+            {
+                apps = apps.Where(a => a.Status.Equals(statusFilter.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+            }
+
+            var candidateIds = apps.Select(a => a.CandidateId).Distinct().ToList();
+            var candidates = _unitOfWork.Candidates.GetAll()
+                .Where(c => candidateIds.Contains(c.Id))
+                .ToDictionary(c => c.Id);
+
+            var userIds = candidates.Values.Select(c => c.UserId).Distinct().ToList();
+            var users = _unitOfWork.Users.GetAll()
+                .Where(u => userIds.Contains(u.Id))
+                .ToDictionary(u => u.Id);
+
+            var cvIds = apps.Select(a => a.CvId).Distinct().ToList();
+            var cvs = _unitOfWork.CandidateCvs.GetAll()
+                .Where(c => cvIds.Contains(c.Id))
+                .ToDictionary(c => c.Id);
+
+            var result = new List<JobApplicationItemDto>();
+            foreach (var a in apps)
+            {
+                jobDict.TryGetValue(a.JobId, out var job);
+                candidates.TryGetValue(a.CandidateId, out var cand);
+                User candUser = null;
+                if (cand != null) users.TryGetValue(cand.UserId, out candUser);
+                cvs.TryGetValue(a.CvId, out var cv);
+
+                var item = new JobApplicationItemDto
+                {
+                    Id = a.Id,
+                    JobId = a.JobId,
+                    JobTitle = job?.Title ?? "Vị trí tuyển dụng",
+                    CandidateId = a.CandidateId,
+                    CandidateName = cand?.FullName ?? "Ứng viên",
+                    CandidateEmail = candUser?.Email ?? "—",
+                    CandidatePhone = cand?.Phone ?? "—",
+                    CvId = a.CvId,
+                    CvName = cv?.CvName ?? "CV Ứng tuyển",
+                    CvUrl = cv?.FileUrl ?? "#",
+                    CoverLetter = a.CoverLetter,
+                    Status = a.Status,
+                    EmployerNote = a.EmployerNote,
+                    AppliedAt = a.AppliedAt,
+                    UpdatedAt = a.UpdatedAt
+                };
+
+                if (!string.IsNullOrWhiteSpace(keyword))
+                {
+                    var kw = keyword.Trim().ToLower();
+                    if (!(item.CandidateName.ToLower().Contains(kw) ||
+                          item.CandidateEmail.ToLower().Contains(kw) ||
+                          item.JobTitle.ToLower().Contains(kw)))
+                    {
+                        continue;
+                    }
+                }
+
+                result.Add(item);
+            }
+
+            return Task.FromResult(result.OrderByDescending(a => a.AppliedAt).ToList());
+        }
+
+        // UC-E11 & BR-E05: Lưu ghi chú nội bộ riêng cho Nhà tuyển dụng
+        public Task<ServiceResultDto> UpdateEmployerNoteAsync(int applicationId, int companyId, string employerNote)
+        {
+            var application = _unitOfWork.Applications.GetById(applicationId);
+            if (application == null || application.IsDeleted)
+            {
+                return Task.FromResult(new ServiceResultDto { Success = false, Message = "Không tìm thấy hồ sơ ứng tuyển." });
+            }
+
+            var job = _unitOfWork.Jobs.GetById(application.JobId);
+            if (job == null || job.CompanyId != companyId)
+            {
+                return Task.FromResult(new ServiceResultDto { Success = false, Message = "Bạn không có quyền ghi chú hồ sơ này." });
+            }
+
+            var trimmed = (employerNote ?? string.Empty).Trim();
+            if (trimmed.Length > 500) trimmed = trimmed.Substring(0, 500);
+
+            application.EmployerNote = trimmed;
+            application.UpdatedAt = DateTime.Now;
+            _unitOfWork.Applications.Update(application);
+            _unitOfWork.Complete();
+
+            return Task.FromResult(new ServiceResultDto
+            {
+                Success = true,
+                Message = "Đã lưu ghi chú nội bộ thành công!"
+            });
+        }
+
         public async Task<JobApplicationItemDto> GetApplicationDetailAsync(int applicationId, int companyId, int userId)
         {
             var application = _unitOfWork.Applications.GetById(applicationId);
@@ -256,6 +373,20 @@ namespace RMS.BLL.Services
                 };
                 _unitOfWork.ApplicationHistories.Add(history);
                 _unitOfWork.Complete();
+
+                // BR-E04: Thông báo chuông cho ứng viên khi NTD đã xem CV
+                if (_notificationService != null)
+                {
+                    var candForNotif = _unitOfWork.Candidates.GetById(application.CandidateId);
+                    if (candForNotif != null)
+                    {
+                        await _notificationService.CreateUserNotificationAsync(
+                            candForNotif.UserId,
+                            "Nhà tuyển dụng đã xem CV của bạn",
+                            $"Hồ sơ ứng tuyển vào vị trí \"{job.Title}\" đã được Nhà tuyển dụng mở xem.",
+                            "/Candidate/Dashboard/AppliedJobs");
+                    }
+                }
             }
 
             var candidate = _unitOfWork.Candidates.GetById(application.CandidateId);
@@ -330,6 +461,33 @@ namespace RMS.BLL.Services
             };
             _unitOfWork.ApplicationHistories.Add(history);
             _unitOfWork.Complete();
+
+            // BR-E04: Gửi thông báo chuông (SignalR + Notifications) cho ứng viên khi đổi trạng thái hồ sơ
+            if (_notificationService != null)
+            {
+                var candForNotif = _unitOfWork.Candidates.GetById(application.CandidateId);
+                if (candForNotif != null)
+                {
+                    var notifTitle = normalizedStatus switch
+                    {
+                        "INTERVIEW" => "Chúc mừng! Bạn nhận được lời mời phỏng vấn",
+                        "REJECTED" => "Cập nhật kết quả hồ sơ ứng tuyển",
+                        _ => "Nhà tuyển dụng đã xem hồ sơ của bạn"
+                    };
+                    var notifContent = normalizedStatus switch
+                    {
+                        "INTERVIEW" => $"Hồ sơ vị trí \"{job.Title}\" đã được chuyển sang trạng thái Mời phỏng vấn ({dto.InterviewTime} - {dto.InterviewLocation}).",
+                        "REJECTED" => $"Cảm ơn bạn đã ứng tuyển vị trí \"{job.Title}\". Rất tiếc hồ sơ chưa phù hợp ở đợt tuyển dụng này.",
+                        _ => $"Hồ sơ vị trí \"{job.Title}\" đã được Nhà tuyển dụng xem."
+                    };
+
+                    await _notificationService.CreateUserNotificationAsync(
+                        candForNotif.UserId,
+                        notifTitle,
+                        notifContent,
+                        "/Candidate/Dashboard/AppliedJobs");
+                }
+            }
 
             // SEND AUTOMATED NOTIFICATION EMAILS
             if (dto.SendEmail)
@@ -455,7 +613,8 @@ namespace RMS.BLL.Services
                     CompanyName = comp?.CompanyName ?? "Doanh nghiệp",
                     CompanyLogoUrl = comp?.LogoUrl ?? "/images/default-company.png",
                     Status = a.Status,
-                    EmployerNote = a.EmployerNote,
+                    // BR-E05: Ghi chú nội bộ (EmployerNote) chỉ Nhà tuyển dụng thấy, không hiển thị cho ứng viên
+                    EmployerNote = null,
                     AppliedAt = a.AppliedAt,
                     UpdatedAt = a.UpdatedAt
                 });

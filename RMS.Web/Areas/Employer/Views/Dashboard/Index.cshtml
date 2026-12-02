@@ -1,20 +1,206 @@
-﻿@{
+﻿@model RMS.BLL.DTOs.EmployerDashboardDto
+@{
+    Layout = "_EmployerLayout";
     ViewData["Title"] = "Tổng quan tuyển dụng";
+    var labelsJson = System.Text.Json.JsonSerializer.Serialize(Model.DailyLabels);
+    var countsJson = System.Text.Json.JsonSerializer.Serialize(Model.DailyCounts);
 }
-<div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 border-l-4 border-l-blue-500">
-        <p class="text-slate-500 text-sm font-medium mb-1">Tin đang mở</p>
-        <h3 class="text-3xl font-black text-slate-800">12</h3>
+
+<div class="space-y-6">
+    <!-- Company Status Banner -->
+    <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+            <p class="text-xs font-bold text-blue-600 uppercase tracking-wider">Bảng điều khiển Nhà tuyển dụng</p>
+            <h2 class="text-2xl font-black text-slate-800 mt-0.5">@Model.CompanyName</h2>
+            <p class="text-xs text-slate-500 mt-1">Theo dõi hiệu quả tin tuyển dụng, lượng hồ sơ ứng tuyển và tỷ lệ chuyển đổi ATS theo thời gian thực.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="/Employer/Job/Create" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-xl text-xs shadow-xs transition">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Đăng tin mới</span>
+            </a>
+            <a href="/Employer/Candidates" class="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2.5 rounded-xl text-xs transition">
+                <i data-lucide="users" class="w-4 h-4"></i>
+                <span>Quản lý ứng viên</span>
+            </a>
+        </div>
     </div>
-    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 border-l-4 border-l-emerald-500">
-        <p class="text-slate-500 text-sm font-medium mb-1">CV tiếp nhận tháng này</p>
-        <h3 class="text-3xl font-black text-slate-800">348</h3>
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200/80 border-l-4 border-l-blue-600">
+            <div class="flex items-center justify-between">
+                <p class="text-slate-500 text-xs font-bold uppercase tracking-wider">Tin đang tuyển</p>
+                <span class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center"><i data-lucide="briefcase" class="w-4 h-4"></i></span>
+            </div>
+            <h3 class="text-3xl font-black text-slate-800 mt-2">@Model.OpenJobsCount</h3>
+            <p class="text-xs text-slate-500 mt-1">Tổng cộng @Model.TotalJobsCount tin (@Model.ClosedJobsCount đóng, @Model.ExpiredJobsCount hết hạn)</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200/80 border-l-4 border-l-emerald-500">
+            <div class="flex items-center justify-between">
+                <p class="text-slate-500 text-xs font-bold uppercase tracking-wider">CV tiếp nhận tháng này</p>
+                <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="file-text" class="w-4 h-4"></i></span>
+            </div>
+            <h3 class="text-3xl font-black text-slate-800 mt-2">@Model.MonthlyApplicationsCount</h3>
+            <p class="text-xs text-slate-500 mt-1">Tổng @Model.TotalApplicationsCount hồ sơ • @Model.PendingCount chờ duyệt</p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200/80 border-l-4 border-l-indigo-500">
+            <div class="flex items-center justify-between">
+                <p class="text-slate-500 text-xs font-bold uppercase tracking-wider">Lịch phỏng vấn</p>
+                <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="calendar-check" class="w-4 h-4"></i></span>
+            </div>
+            <h3 class="text-3xl font-black text-slate-800 mt-2">@Model.InterviewCount</h3>
+            <p class="text-xs text-slate-500 mt-1">Tỷ lệ chuyển đổi PV: <b class="text-indigo-600">@Model.InterviewConversionRate%</b></p>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-xs border border-slate-200/80 border-l-4 border-l-amber-500">
+            <div class="flex items-center justify-between">
+                <p class="text-slate-500 text-xs font-bold uppercase tracking-wider">Đội ngũ HR</p>
+                <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="users-round" class="w-4 h-4"></i></span>
+            </div>
+            <h3 class="text-3xl font-black text-slate-800 mt-2">@Model.TeamMembersCount</h3>
+            <p class="text-xs text-slate-500 mt-1">Trạng thái DN: <b class="text-slate-700">@Model.CompanyStatus</b></p>
+        </div>
     </div>
-    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 border-l-4 border-l-purple-500">
-        <p class="text-slate-500 text-sm font-medium mb-1">Lịch phỏng vấn sắp tới</p>
-        <h3 class="text-3xl font-black text-slate-800">5</h3>
+
+    <!-- Charts Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h3 class="text-base font-bold text-slate-800">Lượng hồ sơ ứng tuyển (14 ngày gần nhất)</h3>
+                    <p class="text-xs text-slate-500">Biến động lượt nộp CV vào các tin tuyển dụng của công ty</p>
+                </div>
+            </div>
+            <div class="h-64">
+                <canvas id="applicationsTrendChart"></canvas>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div class="mb-4">
+                <h3 class="text-base font-bold text-slate-800">Phễu tuyển dụng (ATS Funnel)</h3>
+                <p class="text-xs text-slate-500">Phân bổ trạng thái hồ sơ ứng viên</p>
+            </div>
+            <div class="h-64 flex items-center justify-center">
+                <canvas id="atsFunnelChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Jobs & Recent Applications -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Top Effective Jobs -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-800">Tin tuyển dụng hiệu quả nhất</h3>
+                <a href="/Employer/Job" class="text-xs font-bold text-blue-600 hover:underline">Xem tất cả →</a>
+            </div>
+            @if (!Model.TopJobs.Any())
+            {
+                <div class="p-8 text-center text-xs text-slate-400">Chưa có tin tuyển dụng nào.</div>
+            }
+            else
+            {
+                <div class="divide-y divide-slate-100">
+                    @foreach (var job in Model.TopJobs)
+                    {
+                        <div class="px-6 py-3.5 flex items-center justify-between hover:bg-slate-50/70 transition">
+                            <div class="min-w-0 pr-3">
+                                <a href="/Employer/Job/Candidates/@job.JobId" class="text-sm font-bold text-slate-800 hover:text-blue-600 truncate block">@job.Title</a>
+                                <p class="text-xs text-slate-500 mt-0.5">Hạn nộp: @job.Deadline.ToString("dd/MM/yyyy") • Trạng thái: <b>@job.Status</b></p>
+                            </div>
+                            <div class="text-right flex-shrink-0">
+                                <p class="text-sm font-black text-blue-700">@job.TotalApplicants CV</p>
+                                <p class="text-[11px] text-emerald-600 font-semibold">@job.InterviewCount PV (@job.ConversionRate%)</p>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- Recent Applications -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-800">Hồ sơ mới nộp gần đây</h3>
+                <a href="/Employer/Candidates" class="text-xs font-bold text-blue-600 hover:underline">Mở ATS →</a>
+            </div>
+            @if (!Model.RecentApplications.Any())
+            {
+                <div class="p-8 text-center text-xs text-slate-400">Chưa có hồ sơ ứng tuyển nào.</div>
+            }
+            else
+            {
+                <div class="divide-y divide-slate-100">
+                    @foreach (var app in Model.RecentApplications)
+                    {
+                        <div class="px-6 py-3.5 flex items-center justify-between hover:bg-slate-50/70 transition">
+                            <div class="min-w-0 pr-3">
+                                <p class="text-sm font-bold text-slate-800 truncate">@app.CandidateName</p>
+                                <p class="text-xs text-slate-500 truncate mt-0.5">@app.JobTitle • @app.AppliedAt.ToString("dd/MM/yyyy HH:mm")</p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold flex-shrink-0 @(app.Status == "INTERVIEW" ? "bg-emerald-50 text-emerald-700" : app.Status == "REJECTED" ? "bg-rose-50 text-rose-700" : app.Status == "VIEWED" ? "bg-indigo-50 text-indigo-700" : "bg-blue-50 text-blue-700")">
+                                @app.Status
+                            </span>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
     </div>
 </div>
-<div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 min-h-[400px] flex items-center justify-center">
-    <p class="text-slate-400">Biểu đồ phân tích dữ liệu ứng viên sẽ nằm ở đây...</p>
-</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+        const trendCtx = document.getElementById('applicationsTrendChart');
+        if (trendCtx) {
+            new Chart(trendCtx, {
+                type: 'line',
+                data: {
+                    labels: @Html.Raw(labelsJson),
+                    datasets: [{
+                        label: 'Hồ sơ nộp mới',
+                        data: @Html.Raw(countsJson),
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                        borderWidth: 2.5,
+                        tension: 0.35,
+                        fill: true,
+                        pointRadius: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
+            });
+        }
+
+        const funnelCtx = document.getElementById('atsFunnelChart');
+        if (funnelCtx) {
+            new Chart(funnelCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Chờ duyệt', 'Đã xem', 'Phỏng vấn', 'Từ chối'],
+                    datasets: [{
+                        data: [@Model.PendingCount, @Model.ViewedCount, @Model.InterviewCount, @Model.RejectedCount],
+                        backgroundColor: ['#3b82f6', '#6366f1', '#10b981', '#f43f5e'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '65%',
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+    </script>
+}
