@@ -3,9 +3,15 @@
     Layout = "_EmployerLayout";
     ViewData["Title"] = "Quản lý Tin Tuyển Dụng";
     var currentRole = (ViewBag.CurrentRole as string) ?? "HR_STAFF";
-    var canCreateOrEdit = true;
+    var canCreateOrEdit = currentRole == "ADMIN" || currentRole == "HR_MANAGER";
     var isAdmin = currentRole == "ADMIN";
+    var companyStatus = (ViewBag.CompanyStatus as string) ?? "APPROVED";
+    var isCompanyApproved = companyStatus == "APPROVED";
     var currentStatus = (ViewBag.CurrentStatus as string) ?? "";
+    var totalCount = (int)(ViewBag.TotalCount ?? Model?.Count ?? 0);
+    var publishedCount = (int)(ViewBag.PublishedCount ?? Model?.Count(j => j.Status == "PUBLISHED") ?? 0);
+    var closedCount = (int)(ViewBag.ClosedCount ?? Model?.Count(j => j.Status == "CLOSED") ?? 0);
+    var expiredCount = (int)(ViewBag.ExpiredCount ?? Model?.Count(j => j.Status == "EXPIRED") ?? 0);
 }
 
 <div class="space-y-6" x-data="{
@@ -62,27 +68,45 @@
         @if (canCreateOrEdit)
         {
             <div>
-                <a href="/Employer/Job/Create" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-xs hover:shadow transition duration-200 text-sm">
-                    <i data-lucide="plus" class="w-4 h-4"></i>
-                    <span>Đăng tin tuyển dụng mới</span>
-                </a>
+                @if (isCompanyApproved)
+                {
+                    <a href="/Employer/Job/Create" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-xl shadow-xs hover:shadow transition duration-200 text-sm">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Đăng tin tuyển dụng mới</span>
+                    </a>
+                }
+                else
+                {
+                    <span class="inline-flex items-center gap-2 bg-slate-200 text-slate-500 font-bold px-4 py-2.5 rounded-xl text-sm cursor-not-allowed" title="Công ty cần được Admin phê duyệt (APPROVED) mới được đăng tin">
+                        <i data-lucide="lock" class="w-4 h-4"></i>
+                        <span>Chờ duyệt công ty để đăng tin</span>
+                    </span>
+                }
             </div>
         }
     </div>
 
+    @if (!isCompanyApproved)
+    {
+        <div class="flex items-center gap-3 p-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-800 shadow-xs text-sm">
+            <i data-lucide="shield-alert" class="w-5 h-5 text-amber-600 flex-shrink-0"></i>
+            <p><b>Lưu ý (BR-E01):</b> Hồ sơ doanh nghiệp đang ở trạng thái <b>@companyStatus</b>. Bạn cần được Quản trị viên phê duyệt (<b>APPROVED</b>) trước khi đăng tin tuyển dụng mới.</p>
+        </div>
+    }
+
     <!-- Filter Tabs -->
     <div class="flex items-center gap-2 overflow-x-auto pb-2">
         <a href="/Employer/Job" class="px-4 py-2 rounded-xl text-xs font-bold transition @(string.IsNullOrEmpty(currentStatus) ? "bg-blue-600 text-white shadow-xs" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200")">
-            Tất cả (@(Model?.Count ?? 0))
+            Tất cả (@totalCount)
         </a>
         <a href="/Employer/Job?status=PUBLISHED" class="px-4 py-2 rounded-xl text-xs font-bold transition @(currentStatus == "PUBLISHED" ? "bg-emerald-600 text-white shadow-xs" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200")">
-            Đang tuyển (@(Model?.Count(j => j.Status == "PUBLISHED") ?? 0))
+            Đang tuyển (@publishedCount)
         </a>
         <a href="/Employer/Job?status=CLOSED" class="px-4 py-2 rounded-xl text-xs font-bold transition @(currentStatus == "CLOSED" ? "bg-amber-600 text-white shadow-xs" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200")">
-            Đã đóng (@(Model?.Count(j => j.Status == "CLOSED") ?? 0))
+            Đã đóng (@closedCount)
         </a>
         <a href="/Employer/Job?status=EXPIRED" class="px-4 py-2 rounded-xl text-xs font-bold transition @(currentStatus == "EXPIRED" ? "bg-slate-800 text-white shadow-xs" : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200")">
-            Hết hạn (@(Model?.Count(j => j.Status == "EXPIRED") ?? 0))
+            Hết hạn (@expiredCount)
         </a>
     </div>
 
@@ -173,14 +197,14 @@
 
                                 @if (job.Status == "PUBLISHED")
                                 {
-                                    <button @@click="openStatus(@job.Id, '@job.Title', 'CLOSED')" class="px-3 py-2 rounded-xl text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition flex items-center gap-1">
+                                    <button @@click="openStatus(@job.Id, @System.Text.Json.JsonSerializer.Serialize(job.Title), 'CLOSED')" class="px-3 py-2 rounded-xl text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition flex items-center gap-1">
                                         <i data-lucide="pause-circle" class="w-3.5 h-3.5"></i>
                                         <span>Đóng tin</span>
                                     </button>
                                 }
                                 else
                                 {
-                                    <button @@click="openStatus(@job.Id, '@job.Title', 'PUBLISHED')" class="px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition flex items-center gap-1">
+                                    <button @@click="openStatus(@job.Id, @System.Text.Json.JsonSerializer.Serialize(job.Title), 'PUBLISHED')" class="px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition flex items-center gap-1">
                                         <i data-lucide="play-circle" class="w-3.5 h-3.5"></i>
                                         <span>Mở lại tin</span>
                                     </button>
@@ -189,7 +213,7 @@
 
                             @if (isAdmin)
                             {
-                                <button @@click="openDelete(@job.Id, '@job.Title')" class="p-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 transition flex items-center justify-center" title="Xóa tin">
+                                <button @@click="openDelete(@job.Id, @System.Text.Json.JsonSerializer.Serialize(job.Title))" class="p-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 transition flex items-center justify-center" title="Xóa tin">
                                     <i data-lucide="trash-2" class="w-4 h-4 text-rose-600"></i>
                                 </button>
                             }

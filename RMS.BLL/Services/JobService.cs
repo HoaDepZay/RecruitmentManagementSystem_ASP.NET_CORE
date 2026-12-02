@@ -23,11 +23,6 @@ namespace RMS.BLL.Services
                 .Where(j => j.CompanyId == companyId && !j.IsDeleted)
                 .ToList();
 
-            if (!string.IsNullOrEmpty(statusFilter))
-            {
-                jobs = jobs.Where(j => j.Status.Equals(statusFilter, StringComparison.OrdinalIgnoreCase)).ToList();
-            }
-
             var jobIds = jobs.Select(j => j.Id).ToList();
 
             // Load levels
@@ -66,11 +61,17 @@ namespace RMS.BLL.Services
 
                 var jApps = applications.Where(a => a.JobId == j.Id).ToList();
 
-                // Auto expire check
+                // Auto expire check (UC-E06: filter after computing effectiveStatus so EXPIRED/PUBLISHED tabs are accurate)
                 var effectiveStatus = j.Status;
-                if (j.Status == "PUBLISHED" && j.Deadline < DateTime.Today)
+                if (j.Status == "PUBLISHED" && j.Deadline.Date < DateTime.Today)
                 {
                     effectiveStatus = "EXPIRED";
+                }
+
+                if (!string.IsNullOrEmpty(statusFilter) &&
+                    !effectiveStatus.Equals(statusFilter, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
                 }
 
                 result.Add(new EmployerJobItemDto
@@ -146,6 +147,36 @@ namespace RMS.BLL.Services
                 {
                     Success = false,
                     Message = "Tài khoản của bạn chưa được liên kết với công ty này."
+                };
+            }
+
+            // RBAC: Chỉ ADMIN và HR_MANAGER có quyền đăng tin tuyển dụng
+            if (role != "ADMIN" && role != "HR_MANAGER")
+            {
+                return new ServiceResultDto
+                {
+                    Success = false,
+                    Message = "Chỉ Quản trị viên (ADMIN) hoặc Trưởng nhóm HR (HR_MANAGER) mới có quyền đăng tin tuyển dụng."
+                };
+            }
+
+            // BR-E01: Công ty phải ở trạng thái APPROVED mới được đăng tin
+            var company = _unitOfWork.Companies.GetById(companyId);
+            if (company == null || company.IsDeleted)
+            {
+                return new ServiceResultDto
+                {
+                    Success = false,
+                    Message = "Không tìm thấy hồ sơ công ty."
+                };
+            }
+
+            if (company.Status != "APPROVED")
+            {
+                return new ServiceResultDto
+                {
+                    Success = false,
+                    Message = "Công ty của bạn chưa được Admin phê duyệt (APPROVED), chưa thể đăng tin tuyển dụng."
                 };
             }
 
@@ -232,6 +263,15 @@ namespace RMS.BLL.Services
                 };
             }
 
+            if (role != "ADMIN" && role != "HR_MANAGER")
+            {
+                return new ServiceResultDto
+                {
+                    Success = false,
+                    Message = "Chỉ Quản trị viên (ADMIN) hoặc Trưởng nhóm HR (HR_MANAGER) mới có quyền chỉnh sửa tin tuyển dụng."
+                };
+            }
+
             var job = _unitOfWork.Jobs.GetById(dto.Id);
             if (job == null || job.IsDeleted || job.CompanyId != companyId)
             {
@@ -306,6 +346,15 @@ namespace RMS.BLL.Services
                 };
             }
 
+            if (role != "ADMIN" && role != "HR_MANAGER")
+            {
+                return new ServiceResultDto
+                {
+                    Success = false,
+                    Message = "Chỉ Quản trị viên (ADMIN) hoặc Trưởng nhóm HR (HR_MANAGER) mới có quyền đóng/mở lại tin tuyển dụng."
+                };
+            }
+
             var job = _unitOfWork.Jobs.GetById(jobId);
             if (job == null || job.IsDeleted || job.CompanyId != companyId)
             {
@@ -316,6 +365,19 @@ namespace RMS.BLL.Services
             if (normalizedStatus != "PUBLISHED" && normalizedStatus != "CLOSED")
             {
                 return new ServiceResultDto { Success = false, Message = "Trạng thái không hợp lệ." };
+            }
+
+            if (normalizedStatus == "PUBLISHED")
+            {
+                var company = _unitOfWork.Companies.GetById(companyId);
+                if (company == null || company.IsDeleted || company.Status != "APPROVED")
+                {
+                    return new ServiceResultDto
+                    {
+                        Success = false,
+                        Message = "Công ty chưa ở trạng thái được phê duyệt (APPROVED), không thể mở lại tin tuyển dụng."
+                    };
+                }
             }
 
             if (normalizedStatus == "PUBLISHED" && job.Deadline.Date < DateTime.Today)
