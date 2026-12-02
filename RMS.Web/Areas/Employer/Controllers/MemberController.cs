@@ -139,27 +139,15 @@ namespace RMS.Web.Areas.Employer.Controllers
                 return (0, 0, string.Empty);
             }
 
-            int companyId = 0;
-            var companyIdClaim = User.FindFirst("CompanyId")?.Value;
-            if (!int.TryParse(companyIdClaim, out companyId) || companyId == 0)
+            // Always read live membership from DB so role changes or member removals take effect immediately
+            var membership = _unitOfWork.CompanyMembers.GetAll()
+                .FirstOrDefault(m => m.UserId == userId);
+            if (membership == null)
             {
-                var membership = _unitOfWork.CompanyMembers.GetAll()
-                    .FirstOrDefault(m => m.UserId == userId);
-                if (membership != null)
-                {
-                    companyId = membership.CompanyId;
-                }
+                return (userId, 0, string.Empty);
             }
 
-            var currentRole = User.FindFirst("CompanyRole")?.Value;
-            if (string.IsNullOrEmpty(currentRole) && companyId > 0)
-            {
-                var membership = _unitOfWork.CompanyMembers.GetAll()
-                    .FirstOrDefault(m => m.CompanyId == companyId && m.UserId == userId);
-                currentRole = membership?.CompanyRole;
-            }
-
-            return (userId, companyId, currentRole ?? "HR_STAFF");
+            return (userId, membership.CompanyId, membership.CompanyRole ?? "HR_STAFF");
         }
     }
 }

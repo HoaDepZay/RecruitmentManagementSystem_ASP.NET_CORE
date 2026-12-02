@@ -51,6 +51,8 @@ builder.Services.AddScoped<IJobAlertService, JobAlertService>();
 builder.Services.AddScoped<ICompanyReviewService, CompanyReviewService>();
 builder.Services.AddScoped<IFollowCompanyService, FollowCompanyService>();
 builder.Services.AddScoped<ICareerExpectationService, CareerExpectationService>();
+builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<AppDbContext>(provider => new AppDbContext(builder.Configuration.GetConnectionString("DefaultConnection")));
 
