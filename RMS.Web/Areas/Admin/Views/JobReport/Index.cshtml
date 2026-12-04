@@ -106,6 +106,21 @@
         </a>
     </div>
 
+    @if (TempData["Success"] != null)
+    {
+        <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-sm font-semibold text-emerald-800 flex items-center gap-2">
+            <i data-lucide="check-circle" class="w-5 h-5 text-emerald-600"></i>
+            <span>@TempData["Success"]</span>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="p-4 bg-rose-50 border border-rose-200 rounded-xl text-sm font-semibold text-rose-800 flex items-center gap-2">
+            <i data-lucide="alert-circle" class="w-5 h-5 text-rose-600"></i>
+            <span>@TempData["Error"]</span>
+        </div>
+    }
+
     <!-- Table List -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
         @if (!Model.Reports.Any())
@@ -245,6 +260,7 @@
 
                                             <!-- Bác bỏ báo cáo -->
                                             <form method="POST" action="/Admin/JobReport/Dismiss" class="inline" onsubmit="return confirm('Bạn có chắc chắn muốn bác bỏ báo cáo này?');">
+                                                @Html.AntiForgeryToken()
                                                 <input type="hidden" name="reportId" value="@r.Id" />
                                                 <input type="hidden" name="adminNote" value="Báo cáo không có căn cứ xác định vi phạm." />
                                                 <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 rounded-lg text-xs font-semibold transition shadow-xs">
@@ -307,6 +323,7 @@
             </div>
 
             <form method="POST" action="/Admin/JobReport/BlockJob" class="space-y-4">
+                @Html.AntiForgeryToken()
                 <input type="hidden" name="reportId" :value="selectedReportId" />
                 <div>
                     <label for="adminNoteInput" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Ghi chú xử lý của Quản trị viên</label>

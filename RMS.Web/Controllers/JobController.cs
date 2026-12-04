@@ -1,11 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using RMS.BLL.DTOs;
 using RMS.BLL.Services;
+using RMS.Core.Entities;
 using RMS.Core.Interfaces;
+using RMS.Web.ViewComponents;
+using RMS.Web.ViewModels;
 
 namespace RMS.Web.Controllers
 {
@@ -60,20 +64,119 @@ namespace RMS.Web.Controllers
             var job = await _jobService.GetPublicJobDetailAsync(id, candidateUserId);
             if (job == null) return NotFound();
 
+            var candidateCvs = new List<CandidateCv>();
+            var savedJobIds = new HashSet<int>();
+
             if (candidateUserId.HasValue)
             {
                 var candidate = _unitOfWork.Candidates.GetAll()
                     .FirstOrDefault(c => c.UserId == candidateUserId.Value && !c.IsDeleted);
                 if (candidate != null)
                 {
-                    ViewBag.CandidateCvs = _unitOfWork.CandidateCvs.GetAll()
+                    candidateCvs = _unitOfWork.CandidateCvs.GetAll()
                         .Where(cv => cv.CandidateId == candidate.Id && !cv.IsDeleted)
                         .OrderByDescending(cv => cv.IsDefault)
                         .ToList();
+                    savedJobIds = _unitOfWork.SavedJobs.GetAll()
+                        .Where(s => s.CandidateId == candidate.Id)
+                        .Select(s => s.JobId)
+                        .ToHashSet();
                 }
             }
 
-            return View(job);
+            var locations = _unitOfWork.Locations.GetAll().OrderBy(l => l.Id).ToList();
+            var categories = _unitOfWork.Categories.GetAll()
+                .Where(c => !string.Equals(c.Name, "Back end", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(c => c.Id)
+                .ToList();
+
+            var relatedJobs = BuildRelatedJobs(job, locations, savedJobIds);
+
+            var vm = new JobDetailPageViewModel
+            {
+                Job = job,
+                CandidateCvs = candidateCvs,
+                Locations = locations,
+                Categories = categories,
+                RelatedJobs = relatedJobs
+            };
+
+            return View(vm);
+        }
+
+        private List<JobCardModel> BuildRelatedJobs(JobDetailDto currentJob, List<Location> locationsList, HashSet<int> savedJobIds)
+        {
+            var today = DateTime.Today;
+            var allPublished = _unitOfWork.Jobs.GetAll()
+                .Where(j => !j.IsDeleted && j.Status == "PUBLISHED" && j.Deadline >= today && j.Id != currentJob.Id)
+                .ToList();
+
+            var catJobIds = new HashSet<int>();
+            if (currentJob.CategoryIds.Any())
+            {
+                catJobIds = _unitOfWork.JobCategories.GetAll()
+                    .Where(jc => currentJob.CategoryIds.Contains(jc.CategoryId))
+                    .Select(jc => jc.JobId)
+                    .ToHashSet();
+            }
+
+            var ordered = allPublished
+                .OrderByDescending(j => j.CompanyId == currentJob.CompanyId ? 2 : (catJobIds.Contains(j.Id) ? 1 : 0))
+                .ThenByDescending(j => j.CreatedAt)
+                .Take(6)
+                .ToList();
+
+            var compIds = ordered.Select(j => j.CompanyId).Distinct().ToList();
+            var companies = _unitOfWork.Companies.GetAll()
+                .Where(c => compIds.Contains(c.Id))
+                .ToDictionary(c => c.Id);
+            var levels = _unitOfWork.Levels.GetAll().ToDictionary(l => l.Id, l => l.Name);
+            var locationsById = locationsList.ToDictionary(l => l.Id, l => l.Name);
+            var jobLocs = _unitOfWork.JobLocations.GetAll()
+                .Where(jl => ordered.Select(o => o.Id).Contains(jl.JobId))
+                .GroupBy(jl => jl.JobId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.LocationId).ToList());
+
+            return ordered.Select(j =>
+            {
+                companies.TryGetValue(j.CompanyId, out var comp);
+                var locName = "Toàn quốc";
+                if (jobLocs.TryGetValue(j.Id, out var lIds) && lIds.Any() && locationsById.TryGetValue(lIds[0], out var ln))
+                {
+                    locName = ln;
+                }
+                else if (!string.IsNullOrWhiteSpace(j.WorkProvince))
+                {
+                    locName = j.WorkProvince;
+                }
+
+                string salaryText = "Thỏa thuận";
+                if (!j.IsSalaryAgreement && (j.SalaryMin.HasValue || j.SalaryMax.HasValue))
+                {
+                    string Fmt(decimal v) => v >= 1000000m ? ((v / 1000000m) % 1 == 0 ? $"{v / 1000000m:0}" : $"{v / 1000000m:0.#}") : $"{v:N0}";
+                    salaryText = j.SalaryMin.HasValue && j.SalaryMax.HasValue
+                        ? $"{Fmt(j.SalaryMin.Value)} - {Fmt(j.SalaryMax.Value)} triệu"
+                        : (j.SalaryMax.HasValue ? $"Tới {Fmt(j.SalaryMax.Value)} triệu" : $"Từ {Fmt(j.SalaryMin.Value)} triệu");
+                }
+
+                return new JobCardModel
+                {
+                    Id = j.Id,
+                    CompanyId = j.CompanyId,
+                    Title = j.Title,
+                    CompanyName = comp?.CompanyName ?? "Doanh nghiệp",
+                    CompanyLogoUrl = comp?.LogoUrl,
+                    LocationName = locName,
+                    SalaryText = salaryText,
+                    SalaryMax = j.SalaryMax,
+                    JobType = j.JobType,
+                    LevelName = j.LevelId.HasValue && levels.ContainsKey(j.LevelId.Value) ? levels[j.LevelId.Value] : null,
+                    Deadline = j.Deadline,
+                    IsSaved = savedJobIds.Contains(j.Id),
+                    IsHot = !j.IsSalaryAgreement && j.SalaryMax.HasValue && j.SalaryMax.Value >= 40000000m,
+                    Variant = "compact"
+                };
+            }).ToList();
         }
 
         [HttpPost]

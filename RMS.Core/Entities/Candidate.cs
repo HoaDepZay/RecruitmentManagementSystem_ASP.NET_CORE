@@ -75,8 +75,5 @@ namespace RMS.Core.Entities
         public virtual ICollection<CandidateJobAlert> CandidateJobAlerts { get; set; }
         public virtual ICollection<CompanyReview> CompanyReviews { get; set; }
         public virtual ICollection<CandidateFollowedCompany> FollowedCompanies { get; set; }
-
-        /// <summary>Kỳ vọng nghề nghiệp (1-1 relationship)</summary>
-        public virtual CandidateCareerExpectation CareerExpectation { get; set; }
     }
 }

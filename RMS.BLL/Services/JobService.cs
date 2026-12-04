@@ -132,6 +132,10 @@ namespace RMS.BLL.Services
                 JobDescription = job.JobDescription,
                 Benefits = job.Benefits,
                 Status = job.Status,
+                EducationLevel = job.EducationLevel,
+                ExperienceRequired = job.ExperienceRequired,
+                WorkProvince = job.WorkProvince,
+                WorkWard = job.WorkWard,
                 CategoryIds = catIds,
                 LocationIds = locIds,
                 CreatedAt = job.CreatedAt
@@ -214,6 +218,10 @@ namespace RMS.BLL.Services
                 IsSalaryAgreement = dto.IsSalaryAgreement,
                 JobDescription = dto.JobDescription,
                 Benefits = dto.Benefits,
+                EducationLevel = dto.EducationLevel,
+                ExperienceRequired = dto.ExperienceRequired,
+                WorkProvince = dto.WorkProvince,
+                WorkWard = dto.WorkWard,
                 Status = "PUBLISHED",
                 IsDeleted = false,
                 CreatedAt = DateTime.Now,
@@ -223,22 +231,24 @@ namespace RMS.BLL.Services
             _unitOfWork.Jobs.Add(job);
             _unitOfWork.Complete();
 
-            // Add categories
-            if (dto.CategoryIds != null)
+            // Add categories (including custom category if provided)
+            var catIdsToAdd = dto.CategoryIds != null ? dto.CategoryIds.Distinct().ToList() : new List<int>();
+            if (!string.IsNullOrWhiteSpace(dto.CustomCategoryName))
             {
-                foreach (var catId in dto.CategoryIds)
-                {
-                    _unitOfWork.JobCategories.Add(new JobCategory { JobId = job.Id, CategoryId = catId });
-                }
+                var customCatId = EnsureCustomCategory(dto.CustomCategoryName);
+                if (customCatId > 0 && !catIdsToAdd.Contains(customCatId))
+                    catIdsToAdd.Add(customCatId);
+            }
+            foreach (var catId in catIdsToAdd)
+            {
+                _unitOfWork.JobCategories.Add(new JobCategory { JobId = job.Id, CategoryId = catId });
             }
 
-            // Add locations
-            if (dto.LocationIds != null)
+            // Add locations (fallback to matching WorkProvince if LocationIds empty)
+            var locIdsToAdd = ResolveLocationIds(dto.LocationIds, dto.WorkProvince);
+            foreach (var locId in locIdsToAdd)
             {
-                foreach (var locId in dto.LocationIds)
-                {
-                    _unitOfWork.JobLocations.Add(new JobLocation { JobId = job.Id, LocationId = locId });
-                }
+                _unitOfWork.JobLocations.Add(new JobLocation { JobId = job.Id, LocationId = locId });
             }
 
             _unitOfWork.Complete();
@@ -300,28 +310,34 @@ namespace RMS.BLL.Services
             job.IsSalaryAgreement = dto.IsSalaryAgreement;
             job.JobDescription = dto.JobDescription;
             job.Benefits = dto.Benefits;
+            job.EducationLevel = dto.EducationLevel;
+            job.ExperienceRequired = dto.ExperienceRequired;
+            job.WorkProvince = dto.WorkProvince;
+            job.WorkWard = dto.WorkWard;
             job.UpdatedAt = DateTime.Now;
 
-            // Update categories
+            // Update categories (including custom category if provided)
             var existingCats = _unitOfWork.JobCategories.GetAll().Where(jc => jc.JobId == job.Id).ToList();
             foreach (var c in existingCats) _unitOfWork.JobCategories.Remove(c);
-            if (dto.CategoryIds != null)
+            var catIdsToAdd = dto.CategoryIds != null ? dto.CategoryIds.Distinct().ToList() : new List<int>();
+            if (!string.IsNullOrWhiteSpace(dto.CustomCategoryName))
             {
-                foreach (var catId in dto.CategoryIds)
-                {
-                    _unitOfWork.JobCategories.Add(new JobCategory { JobId = job.Id, CategoryId = catId });
-                }
+                var customCatId = EnsureCustomCategory(dto.CustomCategoryName);
+                if (customCatId > 0 && !catIdsToAdd.Contains(customCatId))
+                    catIdsToAdd.Add(customCatId);
+            }
+            foreach (var catId in catIdsToAdd)
+            {
+                _unitOfWork.JobCategories.Add(new JobCategory { JobId = job.Id, CategoryId = catId });
             }
 
             // Update locations
             var existingLocs = _unitOfWork.JobLocations.GetAll().Where(jl => jl.JobId == job.Id).ToList();
             foreach (var l in existingLocs) _unitOfWork.JobLocations.Remove(l);
-            if (dto.LocationIds != null)
+            var locIdsToAdd = ResolveLocationIds(dto.LocationIds, dto.WorkProvince);
+            foreach (var locId in locIdsToAdd)
             {
-                foreach (var locId in dto.LocationIds)
-                {
-                    _unitOfWork.JobLocations.Add(new JobLocation { JobId = job.Id, LocationId = locId });
-                }
+                _unitOfWork.JobLocations.Add(new JobLocation { JobId = job.Id, LocationId = locId });
             }
 
             _unitOfWork.Jobs.Update(job);
@@ -523,7 +539,9 @@ namespace RMS.BLL.Services
                     Status = j.Status,
                     CreatedAt = j.CreatedAt,
                     Categories = jCats,
-                    Locations = jLocs
+                    Locations = !string.IsNullOrWhiteSpace(j.WorkProvince)
+                        ? new List<string> { string.IsNullOrWhiteSpace(j.WorkWard) ? j.WorkProvince : $"{j.WorkWard}, {j.WorkProvince}" }
+                        : jLocs
                 });
             }
 
@@ -578,6 +596,8 @@ namespace RMS.BLL.Services
                 CompanyLogoUrl = company?.LogoUrl ?? "/images/default-company.png",
                 CompanyAddress = company?.Address,
                 CompanyWebsite = company?.Website,
+                CompanySize = company?.CompanySize,
+                CompanyIndustry = company?.Industry,
                 Title = job.Title,
                 LevelId = job.LevelId,
                 LevelName = job.LevelId.HasValue && levels.ContainsKey(job.LevelId.Value) ? levels[job.LevelId.Value] : "Mọi cấp bậc",
@@ -590,15 +610,49 @@ namespace RMS.BLL.Services
                 JobDescription = job.JobDescription,
                 Benefits = job.Benefits,
                 Status = job.Status,
+                EducationLevel = job.EducationLevel,
+                ExperienceRequired = job.ExperienceRequired,
+                WorkProvince = job.WorkProvince,
+                WorkWard = job.WorkWard,
                 CreatedAt = job.CreatedAt,
                 UpdatedAt = job.UpdatedAt,
                 Categories = categories,
-                Locations = locations,
+                CategoryIds = catIds,
+                Locations = !string.IsNullOrWhiteSpace(job.WorkProvince)
+                    ? new List<string> { string.IsNullOrWhiteSpace(job.WorkWard) ? job.WorkProvince : $"{job.WorkWard}, {job.WorkProvince}" }
+                    : locations,
+                LocationIds = locIds,
                 TotalApplicants = totalApplicants,
                 IsSaved = isSaved,
                 HasApplied = hasApplied,
                 ApplicationStatus = applicationStatus
             };
+        }
+
+        private int EnsureCustomCategory(string customCategoryName)
+        {
+            var cleanName = customCategoryName.Trim();
+            var existing = _unitOfWork.Categories.GetAll()
+                .FirstOrDefault(c => c.Name.Equals(cleanName, StringComparison.OrdinalIgnoreCase));
+            if (existing != null) return existing.Id;
+
+            var newCat = new Category { Name = cleanName };
+            _unitOfWork.Categories.Add(newCat);
+            _unitOfWork.Complete();
+            return newCat.Id;
+        }
+
+        private List<int> ResolveLocationIds(List<int> locationIds, string workProvince)
+        {
+            var result = locationIds != null ? locationIds.Distinct().ToList() : new List<int>();
+            if (!result.Any() && !string.IsNullOrWhiteSpace(workProvince))
+            {
+                var cleanProv = workProvince.Replace("Thành phố ", "").Replace("Tỉnh ", "").Trim().ToLower();
+                var matched = _unitOfWork.Locations.GetAll()
+                    .FirstOrDefault(l => l.Name.ToLower().Contains(cleanProv) || cleanProv.Contains(l.Name.ToLower()));
+                if (matched != null) result.Add(matched.Id);
+            }
+            return result;
         }
 
         private string GetMemberRole(int companyId, int userId)

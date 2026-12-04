@@ -1,2 +1,159 @@
-@{ ViewData["Title"] = "UserManage"; }
-<h1>UserManage</h1>
+@model List<RMS.Core.Entities.User>
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Quản trị Người dùng";
+    string currentRole = ViewBag.CurrentRole as string;
+    string search = ViewBag.Search as string;
+}
+
+<div class="space-y-6">
+    <!-- Header -->
+    <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+            <h1 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="users" class="w-6 h-6 text-red-600"></i>
+                <span>Quản trị Tài khoản Người dùng</span>
+            </h1>
+            <p class="text-sm text-slate-500 mt-1">Danh sách tài khoản toàn bộ hệ thống (Ứng viên, Doanh nghiệp, Quản trị viên).</p>
+        </div>
+
+        <form action="/Admin/UserManage" method="GET" class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+            <input type="text" name="search" value="@search" placeholder="Tìm theo email..." class="px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-red-500" />
+            <div class="w-52">
+                <vc:dropdown model="@(new DropdownViewModel {
+                    Name = "role",
+                    Placeholder = "-- Tất cả vai trò --",
+                    SelectedValue = currentRole ?? "",
+                    AutoSubmit = true,
+                    Size = "sm",
+                    Searchable = false,
+                    Items = new List<DropdownItemViewModel> {
+                        new DropdownItemViewModel { Value = "", Text = "-- Tất cả vai trò --" },
+                        new DropdownItemViewModel { Value = "CANDIDATE", Text = "Ứng viên (Candidate)" },
+                        new DropdownItemViewModel { Value = "EMPLOYER", Text = "Doanh nghiệp (Employer)" },
+                        new DropdownItemViewModel { Value = "ADMIN", Text = "Quản trị viên (Admin)" }
+                    }
+                })" />
+            </div>
+            <button type="submit" class="px-4 py-2 bg-red-700 text-white rounded-xl text-xs font-bold hover:bg-red-800 transition">Tìm</button>
+        </form>
+    </div>
+
+    <!-- Flash notifications -->
+    @if (TempData["Success"] != null)
+    {
+        <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-sm font-semibold text-emerald-800 flex items-center gap-2">
+            <i data-lucide="check-circle" class="w-5 h-5 text-emerald-600"></i>
+            <span>@TempData["Success"]</span>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="p-4 bg-rose-50 border border-rose-200 rounded-xl text-sm font-semibold text-rose-800 flex items-center gap-2">
+            <i data-lucide="alert-circle" class="w-5 h-5 text-rose-600"></i>
+            <span>@TempData["Error"]</span>
+        </div>
+    }
+
+    <!-- Table -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+                <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-bold text-2xs tracking-wider">
+                        <th class="p-4">Tài khoản (Email)</th>
+                        <th class="p-4">Vai trò (Role)</th>
+                        <th class="p-4">Xác thực Email</th>
+                        <th class="p-4">Ngày tạo</th>
+                        <th class="p-4">Trạng thái</th>
+                        <th class="p-4 text-right">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
+                    @foreach (var u in Model)
+                    {
+                        <tr class="hover:bg-slate-50/50 transition">
+                            <td class="p-4">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center font-bold text-xs text-slate-600 flex-shrink-0">
+                                        @u.Email.Substring(0, 1).ToUpper()
+                                    </div>
+                                    <div>
+                                        <span class="font-bold text-slate-900 block">@u.Email</span>
+                                        <span class="text-2xs text-slate-400">ID: #@u.Id</span>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="p-4">
+                                @if (u.Role == "ADMIN" || u.Role == "Admin")
+                                {
+                                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-50 text-purple-700 border border-purple-200">Quản trị viên</span>
+                                }
+                                else if (u.Role == "EMPLOYER" || u.Role == "Employer")
+                                {
+                                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">Doanh nghiệp</span>
+                                }
+                                else
+                                {
+                                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">Ứng viên</span>
+                                }
+                            </td>
+                            <td class="p-4 text-xs">
+                                @if (u.IsEmailVerified)
+                                {
+                                    <span class="text-emerald-600 font-bold flex items-center gap-1">
+                                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                        Đã xác thực
+                                    </span>
+                                }
+                                else
+                                {
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-amber-600 font-semibold flex items-center gap-1">
+                                            <i data-lucide="clock" class="w-4 h-4"></i>
+                                            Chưa xác thực
+                                        </span>
+                                        <form asp-action="VerifyEmail" asp-controller="UserManage" asp-area="Admin" asp-route-id="@u.Id" method="POST" class="inline">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="text-2xs font-bold text-primary hover:underline" title="Xác thực nhanh">
+                                                (Xác thực)
+                                            </button>
+                                        </form>
+                                    </div>
+                                }
+                            </td>
+                            <td class="p-4 text-xs text-slate-500">
+                                @u.CreatedAt.ToString("dd/MM/yyyy HH:mm")
+                            </td>
+                            <td class="p-4">
+                                @if (u.Status == "ACTIVE")
+                                {
+                                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Hoạt động</span>
+                                }
+                                else if (u.Status == "BLOCKED")
+                                {
+                                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">Đã khóa</span>
+                                }
+                                else
+                                {
+                                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">@u.Status</span>
+                                }
+                            </td>
+                            <td class="p-4 text-right">
+                                @if (!string.Equals(u.Role, "ADMIN", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <form asp-action="ToggleBlock" asp-controller="UserManage" asp-area="Admin" asp-route-id="@u.Id" method="POST" class="inline" onsubmit="return confirm('Bạn có chắc chắn muốn thay đổi trạng thái khóa/mở tài khoản này?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="px-3 py-1.5 rounded-lg text-xs font-bold transition @(u.Status == "BLOCKED" ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200")">
+                                            @(u.Status == "BLOCKED" ? "Mở khóa" : "Khóa TK")
+                                        </button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -32,6 +32,7 @@ namespace RMS.Web.Areas.Admin.Models
         public int PendingCount { get; set; }
         public int ApprovedCount { get; set; }
         public int RejectedCount { get; set; }
+        public int BlockedCount { get; set; }
         public int AllCount { get; set; }
         public string CurrentStatus { get; set; } = "PENDING";
         public string SearchQuery { get; set; }

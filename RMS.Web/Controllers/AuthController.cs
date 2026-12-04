@@ -5,6 +5,7 @@ using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using RMS.BLL.DTOs;
@@ -17,27 +18,93 @@ namespace RMS.Web.Controllers
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IAuthService _authService;
+        private readonly IAuthenticationSchemeProvider _schemeProvider;
 
-        public AuthController(IUnitOfWork unitOfWork, IAuthService authService)
+        public AuthController(IUnitOfWork unitOfWork, IAuthService authService, IAuthenticationSchemeProvider schemeProvider)
         {
             _unitOfWork = unitOfWork;
             _authService = authService;
+            _schemeProvider = schemeProvider;
         }
 
         [HttpGet]
-        public IActionResult Login() => View();
+        public IActionResult Login(string returnUrl = null, string remoteError = null)
+        {
+            if (!string.IsNullOrWhiteSpace(remoteError))
+            {
+                ViewBag.Error = remoteError;
+            }
+            ViewBag.ReturnUrl = returnUrl;
+            return View();
+        }
 
         [HttpPost]
-        public async Task<IActionResult> Login(string email, string password)
+        public async Task<IActionResult> Login(string email, string password, string returnUrl = null)
         {
             var result = await _authService.LoginAsync(new LoginDto { Email = email, Password = password });
             if (!result.Success)
             {
                 ViewBag.Error = result.Message;
+                ViewBag.ReturnUrl = returnUrl;
                 return View();
             }
 
-            return await SignInUserAsync(email, result.RefreshToken);
+            return await SignInUserAsync(email, result.RefreshToken, returnUrl);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GoogleLogin(string returnUrl = null)
+        {
+            var googleScheme = await _schemeProvider.GetSchemeAsync(GoogleDefaults.AuthenticationScheme);
+            if (googleScheme == null)
+            {
+                ViewBag.Error = "Tính năng đăng nhập bằng Google chưa được cấu hình ClientId/ClientSecret trên máy chủ.";
+                ViewBag.ReturnUrl = returnUrl;
+                return View("Login");
+            }
+
+            var properties = new AuthenticationProperties
+            {
+                RedirectUri = Url.Action(nameof(GoogleCallback), "Auth", new { returnUrl })
+            };
+            return Challenge(properties, GoogleDefaults.AuthenticationScheme);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> GoogleCallback(string returnUrl = null, string remoteError = null)
+        {
+            if (!string.IsNullOrWhiteSpace(remoteError))
+            {
+                ViewBag.Error = $"Đăng nhập Google không thành công: {remoteError}";
+                ViewBag.ReturnUrl = returnUrl;
+                return View("Login");
+            }
+
+            var externalAuth = await HttpContext.AuthenticateAsync("ExternalCookie");
+            await HttpContext.SignOutAsync("ExternalCookie");
+
+            if (!externalAuth.Succeeded || externalAuth.Principal == null)
+            {
+                ViewBag.Error = "Không thể xác thực thông tin từ tài khoản Google. Vui lòng thử lại.";
+                ViewBag.ReturnUrl = returnUrl;
+                return View("Login");
+            }
+
+            var email = externalAuth.Principal.FindFirstValue(ClaimTypes.Email);
+            var fullName = externalAuth.Principal.FindFirstValue(ClaimTypes.Name);
+            var avatarUrl = externalAuth.Principal.FindFirstValue("picture");
+            var userAgent = Request.Headers["User-Agent"].ToString();
+            var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+
+            var result = await _authService.LoginWithGoogleAsync(email, fullName, avatarUrl, userAgent, ipAddress);
+            if (!result.Success)
+            {
+                ViewBag.Error = result.Message;
+                ViewBag.ReturnUrl = returnUrl;
+                return View("Login");
+            }
+
+            return await SignInUserAsync(email, result.RefreshToken, returnUrl);
         }
 
         [HttpPost]
@@ -58,7 +125,7 @@ namespace RMS.Web.Controllers
             return await SignInUserAsync(email, result.RefreshToken);
         }
 
-        private async Task<IActionResult> SignInUserAsync(string email, string refreshToken)
+        private async Task<IActionResult> SignInUserAsync(string email, string refreshToken, string returnUrl = null)
         {
             var user = _unitOfWork.Users.GetAll().FirstOrDefault(u => u.Email.ToLower() == email.Trim().ToLower() && !u.IsDeleted);
             string displayName = email.Split('@')[0];
@@ -88,7 +155,7 @@ namespace RMS.Web.Controllers
                             if (!string.Equals(comp.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
                             {
                                 ViewBag.Error = string.Equals(comp.Status, "PENDING", StringComparison.OrdinalIgnoreCase)
-                                    ? "Hồ sơ Doanh nghiệp của bạn đang chờ Ban Quản trị phê duyệt."
+                                    ? "Email của bạn đang chờ duyệt để trở thành nhà tuyển dụng với NexusTalent."
                                     : "Tài khoản Doanh nghiệp của bạn chưa được cấp quyền đăng nhập.";
                                 return View("Login");
                             }
@@ -142,6 +209,11 @@ namespace RMS.Web.Controllers
                     SameSite = SameSiteMode.Lax,
                     Expires = DateTime.UtcNow.AddDays(7)
                 });
+            }
+
+            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return Redirect(returnUrl);
             }
 
             if (role.Equals("EMPLOYER", StringComparison.OrdinalIgnoreCase)) return Redirect("/Employer/Dashboard");
