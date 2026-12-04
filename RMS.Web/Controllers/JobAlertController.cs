@@ -15,7 +15,7 @@ namespace RMS.Web.Controllers
     /// Controller quản lý Job Alerts (Thông báo việc làm tự động).
     /// Xử lý UC-C05.
     /// </summary>
-    [Authorize]
+    [Authorize(Roles = "CANDIDATE,Candidate")]
     public class JobAlertController : Controller
     {
         private readonly IJobAlertService _jobAlertService;
@@ -44,6 +44,21 @@ namespace RMS.Web.Controllers
             };
 
             return View(viewModel);
+        }
+
+        /// <summary>GET /JobAlert/Matches/{id} - Danh sách việc làm đang mở khớp với alert.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Matches(int id)
+        {
+            var candidateId = GetCurrentCandidateId();
+            if (candidateId == 0) return RedirectToAction("Login", "Auth");
+
+            var alert = (await _jobAlertService.GetAlertsForCandidateAsync(candidateId))
+                .FirstOrDefault(a => a.Id == id);
+            if (alert == null) return NotFound();
+
+            var jobs = await _jobAlertService.GetMatchingJobsForAlertAsync(id, candidateId);
+            return View(new JobAlertMatchesViewModel { Alert = alert, Jobs = jobs });
         }
 
         /// <summary>GET /JobAlert/Create - Form tạo Job Alert mới</summary>

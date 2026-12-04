@@ -38,8 +38,13 @@ namespace RMS.Web.ViewModels
         public string SelectedValue { get; set; }
         public bool Required { get; set; } = false;
         public bool Searchable { get; set; } = true;
+        public bool AutoSubmit { get; set; } = false;
+        public string Size { get; set; } = "md"; // "sm" | "md"
+        public string Icon { get; set; } = "";
         public string Class { get; set; } = "";
         public string HelpText { get; set; } = "";
+        /// <summary>Tên biến AlpineJS ở component cha để đồng bộ 2 chiều (VD: "selectedUser.role").</summary>
+        public string AlpineModel { get; set; } = "";
         public List<DropdownItemViewModel> Items { get; set; } = new List<DropdownItemViewModel>();
     }
 }

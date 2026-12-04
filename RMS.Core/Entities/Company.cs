@@ -49,6 +49,26 @@ namespace RMS.Core.Entities
         [MaxLength(1000)]
         public string RejectionReason { get; set; }
 
+        [MaxLength(100)]
+        public string CompanySize { get; set; }
+
+        public string Description { get; set; }
+
+        [MaxLength(200)]
+        public string Industry { get; set; }
+
+        [MaxLength(255)]
+        public string WorkArea { get; set; }
+
+        [MaxLength(500)]
+        public string FacebookUrl { get; set; }
+
+        [MaxLength(500)]
+        public string TikTokUrl { get; set; }
+
+        [MaxLength(500)]
+        public string LinkedInUrl { get; set; }
+
         [MaxLength(500)]
         public string LogoUrl { get; set; }
 

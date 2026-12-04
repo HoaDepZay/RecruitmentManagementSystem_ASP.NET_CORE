@@ -34,6 +34,11 @@ namespace RMS.Web.Controllers
         [HttpPost]
         public async Task<IActionResult> Toggle(int companyId)
         {
+            if (User.IsInRole("ADMIN") || User.IsInRole("Admin"))
+            {
+                return Json(new { success = false, message = "Bạn đang đăng nhập với tài khoản Quản trị viên (Admin). Admin không thể theo dõi doanh nghiệp." });
+            }
+
             var candidateId = GetCurrentCandidateId();
             if (candidateId == 0)
             {

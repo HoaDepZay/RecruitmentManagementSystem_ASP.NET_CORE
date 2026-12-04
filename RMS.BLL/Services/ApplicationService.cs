@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using RMS.BLL.DTOs;
+using RMS.BLL.Helpers;
 using RMS.Core.Entities;
 using RMS.Core.Interfaces;
 
@@ -282,6 +284,77 @@ namespace RMS.BLL.Services
             };
         }
 
+        public Task<List<InterviewCalendarEventDto>> GetEmployerInterviewCalendarAsync(int companyId)
+        {
+            var companyJobs = _unitOfWork.Jobs.GetAll()
+                .Where(job => job.CompanyId == companyId && !job.IsDeleted)
+                .ToDictionary(job => job.Id);
+            var applications = _unitOfWork.Applications.GetAll()
+                .Where(application => !application.IsDeleted
+                    && string.Equals(application.Status, "INTERVIEW", System.StringComparison.OrdinalIgnoreCase)
+                    && companyJobs.ContainsKey(application.JobId))
+                .ToList();
+            var applicationIds = applications.Select(application => application.Id).ToHashSet();
+            var latestInvitations = _unitOfWork.ApplicationHistories.GetAll()
+                .Where(history => applicationIds.Contains(history.ApplicationId)
+                    && string.Equals(history.NewStatus, "INTERVIEW", System.StringComparison.OrdinalIgnoreCase))
+                .GroupBy(history => history.ApplicationId)
+                .ToDictionary(group => group.Key, group => group.OrderByDescending(history => history.CreatedAt).First());
+            var candidateIds = applications.Select(application => application.CandidateId).ToHashSet();
+            var candidates = _unitOfWork.Candidates.GetAll()
+                .Where(candidate => candidateIds.Contains(candidate.Id) && !candidate.IsDeleted)
+                .ToDictionary(candidate => candidate.Id);
+            var userIds = candidates.Values.Select(candidate => candidate.UserId).ToHashSet();
+            var users = _unitOfWork.Users.GetAll()
+                .Where(user => userIds.Contains(user.Id))
+                .ToDictionary(user => user.Id);
+
+            var events = new List<InterviewCalendarEventDto>();
+            foreach (var application in applications)
+            {
+                if (!candidates.TryGetValue(application.CandidateId, out var candidate)) continue;
+                latestInvitations.TryGetValue(application.Id, out var invitationHistory);
+                var invitation = InterviewInvitationParser.Parse(invitationHistory?.Note ?? application.EmployerNote);
+                var hasSchedule = TryParseInterviewTime(invitation.InterviewTime, out var startsAt);
+
+                users.TryGetValue(candidate.UserId, out var user);
+                var job = companyJobs[application.JobId];
+                events.Add(new InterviewCalendarEventDto
+                {
+                    ApplicationId = application.Id,
+                    CandidateId = candidate.Id,
+                    CandidateName = candidate.FullName ?? "Ứng viên",
+                    CandidateEmail = user?.Email,
+                    JobId = job.Id,
+                    JobTitle = job.Title,
+                    StartsAt = hasSchedule ? startsAt : null,
+                    InterviewType = invitation.InterviewType,
+                    InterviewLocation = invitation.InterviewLocation,
+                    Note = invitation.Note
+                });
+            }
+
+            return Task.FromResult(events.OrderBy(item => item.StartsAt ?? DateTime.MaxValue).ToList());
+        }
+
+        private static bool TryParseInterviewTime(string value, out System.DateTime startsAt)
+        {
+            var formats = new[]
+            {
+                "yyyy-MM-dd HH:mm",
+                "yyyy-MM-dd H:mm",
+                "dd/MM/yyyy HH:mm",
+                "d/M/yyyy H:mm",
+                "HH:mm, dd/MM/yyyy",
+                "H:mm, d/M/yyyy"
+            };
+
+            return System.DateTime.TryParseExact(value?.Trim(), formats, CultureInfo.InvariantCulture,
+                       DateTimeStyles.AllowWhiteSpaces, out startsAt)
+                   || System.DateTime.TryParse(value, CultureInfo.GetCultureInfo("vi-VN"), DateTimeStyles.AllowWhiteSpaces, out startsAt)
+                   || System.DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out startsAt);
+        }
+
         public async Task<ServiceResultDto> UpdateApplicationStatusAsync(UpdateApplicationStatusDto dto, int companyId, int userId)
         {
             var application = _unitOfWork.Applications.GetById(dto.ApplicationId);
@@ -462,6 +535,45 @@ namespace RMS.BLL.Services
             }
 
             return result;
+        }
+
+        public Task<CandidateInterviewInvitationDto> GetCandidateInterviewInvitationAsync(int applicationId, int candidateUserId)
+        {
+            var candidate = _unitOfWork.Candidates.Find(c => c.UserId == candidateUserId && !c.IsDeleted)
+                .FirstOrDefault();
+            if (candidate == null) return Task.FromResult<CandidateInterviewInvitationDto>(null);
+
+            var application = _unitOfWork.Applications.Find(a =>
+                    a.Id == applicationId && a.CandidateId == candidate.Id && !a.IsDeleted)
+                .FirstOrDefault();
+            if (application == null || !string.Equals(application.Status, "INTERVIEW", StringComparison.OrdinalIgnoreCase))
+            {
+                return Task.FromResult<CandidateInterviewInvitationDto>(null);
+            }
+
+            var interviewHistory = _unitOfWork.ApplicationHistories.Find(history =>
+                    history.ApplicationId == application.Id && history.NewStatus == "INTERVIEW")
+                .OrderByDescending(history => history.CreatedAt)
+                .FirstOrDefault();
+            var job = _unitOfWork.Jobs.GetById(application.JobId);
+            if (job == null) return Task.FromResult<CandidateInterviewInvitationDto>(null);
+
+            var company = _unitOfWork.Companies.GetById(job.CompanyId);
+            var invitationNote = interviewHistory?.Note ?? application.EmployerNote ?? string.Empty;
+            var details = InterviewInvitationParser.Parse(invitationNote);
+
+            return Task.FromResult(new CandidateInterviewInvitationDto
+            {
+                ApplicationId = application.Id,
+                JobId = job.Id,
+                JobTitle = job.Title,
+                CompanyName = company?.CompanyName ?? "Doanh nghiệp",
+                InterviewType = details.InterviewType,
+                InterviewTime = details.InterviewTime,
+                InterviewLocation = details.InterviewLocation,
+                Note = details.Note,
+                InvitedAt = interviewHistory?.CreatedAt ?? application.UpdatedAt
+            });
         }
 
         public async Task<ServiceResultDto> ToggleSaveJobAsync(int jobId, int candidateUserId)

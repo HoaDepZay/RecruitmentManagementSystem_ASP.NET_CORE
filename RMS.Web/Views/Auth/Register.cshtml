@@ -16,8 +16,8 @@
             const btnRegister = document.getElementById('header-btn-register');
             const btnEmployer = document.getElementById('header-btn-employer');
             if (btnRegister && btnEmployer) {
-                const activeClasses = ['bg-primary', 'text-white', 'hover:bg-blue-700', 'shadow-sm', 'hover:-translate-y-0.5', 'hover:shadow-md'];
-                const inactiveClasses = ['text-slate-600', 'hover:text-primary', 'hover:bg-slate-100'];
+                const activeClasses = ['bg-[#00b14f]', 'text-white', 'hover:bg-[#009643]', 'shadow-sm'];
+                const inactiveClasses = ['bg-[#212f3f]', 'hover:bg-slate-800', 'text-white'];
 
                 if (val === 'Employer') {
                     btnRegister.classList.remove(...activeClasses);
@@ -39,7 +39,7 @@
         @if (ViewBag.Step == "VerifyOtp")
         {
             <div class="text-center mb-6">
-                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-50 text-primary mb-3 shadow-2xs">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-50 text-[#00b14f] mb-3 shadow-2xs">
                     <i data-lucide="mail-check" class="w-7 h-7"></i>
                 </div>
                 <h2 class="text-3xl font-black text-slate-900 tracking-tight">Xác thực Email</h2>
@@ -68,7 +68,7 @@
                 </div>
 
                 <div>
-                    <button type="submit" class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl shadow-xs text-sm font-bold text-white bg-primary hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                    <button type="submit" class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl shadow-xs text-sm font-bold text-white bg-[#00b14f] hover:bg-[#009643] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#00b14f] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
                         <i data-lucide="check-circle-2" class="w-4 h-4"></i>
                         <span>Xác nhận và Kích hoạt tài khoản</span>
                     </button>
@@ -85,7 +85,7 @@
         else
         {
             <div class="text-center mb-6">
-                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-50 text-primary mb-3 shadow-2xs">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-50 text-[#00b14f] mb-3 shadow-2xs">
                     <i data-lucide="user-plus" class="w-7 h-7"></i>
                 </div>
                 <h2 class="text-3xl font-black text-slate-900 tracking-tight">Tạo tài khoản mới</h2>
@@ -225,12 +225,29 @@
                 </div>
 
                 <div class="pt-2">
-                    <button type="submit" class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl shadow-xs text-sm font-bold text-white bg-primary hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                    <button type="submit" class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl shadow-xs text-sm font-bold text-white bg-[#00b14f] hover:bg-[#009643] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#00b14f] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md">
                         <i data-lucide="send" class="w-4 h-4"></i>
                         <span>Gửi OTP xác thực & Đăng ký</span>
                     </button>
                 </div>
             </form>
+
+            <!-- Quick Google OAuth Signup for Candidate -->
+            <div x-show="role === 'Candidate'" x-transition.opacity class="mt-5">
+                <div class="relative">
+                    <div class="absolute inset-0 flex items-center">
+                        <div class="w-full border-t border-slate-200"></div>
+                    </div>
+                    <div class="relative flex justify-center text-xs uppercase">
+                        <span class="bg-white px-3 text-slate-400 font-bold tracking-wider">Hoặc đăng ký nhanh</span>
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <vc:google-auth-button model="@(new RMS.Web.ViewComponents.GoogleAuthButtonModel {
+                        Label = "Đăng ký nhanh bằng Google"
+                    })" />
+                </div>
+            </div>
             <div class="mt-6 text-center border-t border-slate-100 pt-5">
                 <p class="text-sm text-slate-600">
                     Đã có tài khoản? 

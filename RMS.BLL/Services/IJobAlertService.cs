@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using RMS.BLL.DTOs;
@@ -13,6 +14,9 @@ namespace RMS.BLL.Services
     {
         /// <summary>Lấy danh sách tất cả alerts của một ứng viên</summary>
         Task<List<JobAlertDto>> GetAlertsForCandidateAsync(int candidateId);
+
+        /// <summary>Lấy các tin tuyển dụng đang mở khớp với alert của đúng ứng viên sở hữu alert.</summary>
+        Task<List<JobDetailDto>> GetMatchingJobsForAlertAsync(int alertId, int candidateId);
 
         /// <summary>
         /// Tạo mới Job Alert.
@@ -38,5 +42,11 @@ namespace RMS.BLL.Services
         /// Gọi từ JobService sau khi tạo job thành công.
         /// </summary>
         Task ProcessJobAlertsAsync(int jobId);
+
+        /// <summary>
+        /// Quét các tin tuyển dụng MỚI trong khoảng thời gian lookbackWindow,
+        /// đối chiếu với Job Alerts đang bật và gửi email tổng hợp hằng ngày cho ứng viên.
+        /// </summary>
+        Task<int> SendDailyJobAlertEmailsAsync(TimeSpan lookbackWindow, string baseUrl = "https://localhost:50992");
     }
 }

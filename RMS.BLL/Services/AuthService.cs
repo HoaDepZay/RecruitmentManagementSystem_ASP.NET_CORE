@@ -129,6 +129,182 @@ namespace RMS.BLL.Services
             };
         }
 
+        public Task<AuthResultDto> LoginWithGoogleAsync(string email, string fullName, string avatarUrl, string userAgent, string ipAddress)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                return Task.FromResult(new AuthResultDto
+                {
+                    Success = false,
+                    Message = "Không thể lấy địa chỉ email từ tài khoản Google của bạn."
+                });
+            }
+
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            // Truy vấn cả tài khoản IsDeleted để tránh cố tạo mới trùng email vi phạm UNIQUE constraint
+            var user = _unitOfWork.Users.GetAll()
+                .FirstOrDefault(u => u.Email != null && u.Email.ToLower() == normalizedEmail);
+
+            if (user == null)
+            {
+                // UC1: Email chưa có trong hệ thống -> mặc định tạo tài khoản Ứng viên (CANDIDATE)
+                var randomSecret = Guid.NewGuid().ToString("N") + "Gg!9";
+                user = new User
+                {
+                    Email = normalizedEmail,
+                    PasswordHash = BCrypt.Net.BCrypt.HashPassword(randomSecret),
+                    Role = "CANDIDATE",
+                    IsEmailVerified = true,
+                    Status = "ACTIVE",
+                    IsDeleted = false,
+                    CreatedAt = DateTime.Now,
+                    UpdatedAt = DateTime.Now
+                };
+                _unitOfWork.Users.Add(user);
+                _unitOfWork.Complete();
+
+                var candidate = new Candidate
+                {
+                    UserId = user.Id,
+                    FullName = string.IsNullOrWhiteSpace(fullName) ? normalizedEmail.Split('@')[0] : fullName.Trim(),
+                    AvatarUrl = string.IsNullOrWhiteSpace(avatarUrl) ? null : avatarUrl.Trim(),
+                    JobSearchStatus = true,
+                    IsDeleted = false,
+                    CreatedAt = DateTime.Now,
+                    UpdatedAt = DateTime.Now
+                };
+                _unitOfWork.Candidates.Add(candidate);
+                _unitOfWork.Complete();
+            }
+            else
+            {
+                // UC5a: Tài khoản đã bị xóa mềm khỏi hệ thống
+                if (user.IsDeleted)
+                {
+                    return Task.FromResult(new AuthResultDto
+                    {
+                        Success = false,
+                        Message = "Tài khoản gắn với email này đã bị xóa hoặc vô hiệu hóa khỏi hệ thống."
+                    });
+                }
+
+                // UC4: Chặn tuyệt đối tài khoản ADMIN đăng nhập qua Google
+                if (string.Equals(user.Role, "ADMIN", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Task.FromResult(new AuthResultDto
+                    {
+                        Success = false,
+                        Message = "Tài khoản Quản trị viên không được phép đăng nhập qua Google. Vui lòng đăng nhập thủ công bằng Email và Mật khẩu."
+                    });
+                }
+
+                // UC5b: Tài khoản bị khóa bởi Admin
+                if (string.Equals(user.Status, "BLOCKED", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Task.FromResult(new AuthResultDto
+                    {
+                        Success = false,
+                        Message = "Tài khoản của bạn đã bị khóa bởi Quản trị viên. Vui lòng liên hệ bộ phận hỗ trợ."
+                    });
+                }
+
+                // UC3: Kiểm tra trạng thái duyệt Doanh nghiệp trước (kể cả khi user đang INACTIVE do chưa OTP)
+                var employerCheck = ValidateEmployerApproval(user);
+                if (!employerCheck.Allowed)
+                {
+                    return Task.FromResult(new AuthResultDto
+                    {
+                        Success = false,
+                        Message = employerCheck.Message
+                    });
+                }
+
+                bool needUpdate = false;
+
+                // UC5c: Nếu user đang INACTIVE do trước đó đăng ký thường chưa nhập OTP, Google đã xác thực email nên kích hoạt luôn
+                if (string.Equals(user.Status, "INACTIVE", StringComparison.OrdinalIgnoreCase))
+                {
+                    user.Status = "ACTIVE";
+                    user.IsEmailVerified = true;
+                    user.UpdatedAt = DateTime.Now;
+                    _unitOfWork.Users.Update(user);
+                    needUpdate = true;
+                }
+                else if (!string.Equals(user.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Task.FromResult(new AuthResultDto
+                    {
+                        Success = false,
+                        Message = "Tài khoản của bạn đang bị khóa hoặc chưa đủ điều kiện kích hoạt."
+                    });
+                }
+                else if (!user.IsEmailVerified)
+                {
+                    user.IsEmailVerified = true;
+                    user.UpdatedAt = DateTime.Now;
+                    _unitOfWork.Users.Update(user);
+                    needUpdate = true;
+                }
+
+                if (string.Equals(user.Role, "CANDIDATE", StringComparison.OrdinalIgnoreCase))
+                {
+                    var candidate = _unitOfWork.Candidates.GetAll()
+                        .FirstOrDefault(c => c.UserId == user.Id && !c.IsDeleted);
+                    if (candidate == null)
+                    {
+                        _unitOfWork.Candidates.Add(new Candidate
+                        {
+                            UserId = user.Id,
+                            FullName = string.IsNullOrWhiteSpace(fullName) ? normalizedEmail.Split('@')[0] : fullName.Trim(),
+                            AvatarUrl = string.IsNullOrWhiteSpace(avatarUrl) ? null : avatarUrl.Trim(),
+                            JobSearchStatus = true,
+                            IsDeleted = false,
+                            CreatedAt = DateTime.Now,
+                            UpdatedAt = DateTime.Now
+                        });
+                        needUpdate = true;
+                    }
+                    else if (string.IsNullOrWhiteSpace(candidate.AvatarUrl) && !string.IsNullOrWhiteSpace(avatarUrl))
+                    {
+                        candidate.AvatarUrl = avatarUrl.Trim();
+                        candidate.UpdatedAt = DateTime.Now;
+                        _unitOfWork.Candidates.Update(candidate);
+                        needUpdate = true;
+                    }
+                }
+
+                if (needUpdate)
+                {
+                    _unitOfWork.Complete();
+                }
+            }
+
+            var jti = Guid.NewGuid().ToString();
+            var accessToken = GenerateAccessToken(user, jti);
+            var refreshToken = GenerateRefreshToken();
+
+            _unitOfWork.UserRefreshTokens.Add(new UserRefreshToken
+            {
+                UserId = user.Id,
+                Token = refreshToken,
+                JwtId = jti,
+                ExpiredAt = DateTime.UtcNow.AddDays(7),
+                IsRevoked = false,
+                CreatedAt = DateTime.UtcNow
+            });
+            _unitOfWork.Complete();
+
+            return Task.FromResult(new AuthResultDto
+            {
+                Success = true,
+                Message = "Đăng nhập bằng Google thành công.",
+                AccessToken = accessToken,
+                RefreshToken = refreshToken,
+                RequireOtp = false,
+                UserInfo = new { user.Id, user.Email, user.Role }
+            });
+        }
+
         public async Task<AuthResultDto> VerifyLoginOtpAsync(VerifyOtpDto dto, string userAgent, string ipAddress)
         {
             var user = _unitOfWork.Users.GetAll().FirstOrDefault(u => u.Email.ToLower() == dto.Email.Trim().ToLower() && !u.IsDeleted);
@@ -619,7 +795,7 @@ namespace RMS.BLL.Services
 
             if (string.Equals(company.Status, "PENDING", StringComparison.OrdinalIgnoreCase))
             {
-                return (false, "Hồ sơ đăng ký Doanh nghiệp của bạn đang chờ Ban Quản trị phê duyệt. Vui lòng quay lại sau khi hồ sơ được duyệt!");
+                return (false, "Email của bạn đang chờ duyệt để trở thành nhà tuyển dụng với NexusTalent.");
             }
 
             if (string.Equals(company.Status, "REJECTED", StringComparison.OrdinalIgnoreCase))
