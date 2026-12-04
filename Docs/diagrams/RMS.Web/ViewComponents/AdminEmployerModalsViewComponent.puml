@@ -1,6 +1,0 @@
-@startuml
-class AdminEmployerModalsViewComponent {
-    + Invoke() : IViewComponentResult
-}
-ViewComponent <|-- AdminEmployerModalsViewComponent
-@enduml

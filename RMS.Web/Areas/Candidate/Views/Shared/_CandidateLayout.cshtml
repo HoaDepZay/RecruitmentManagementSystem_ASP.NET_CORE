@@ -1,7 +1,115 @@
-@{
-    Layout = "~/Views/Shared/_PortalLayout.cshtml";
-}
-@RenderBody()
-@section Scripts {
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Ứng Viên | NexusTalent</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Montserrat"', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+                        montserrat: ['"Montserrat"', 'sans-serif']
+                    },
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#10b981'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        *, *::before, *::after, html, body, input, button, select, textarea {
+            font-family: 'Montserrat', sans-serif !important;
+        }
+    </style>
+    <partial name="_ModernControlsStyles" />
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+<body class="bg-gray-50 flex flex-col min-h-screen text-gray-800 antialiased font-sans">
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+            <a href="/" class="text-xl font-black text-primary">Nexus<span class="text-secondary">Talent</span></a>
+            <div class="flex items-center gap-4">
+                <span class="text-sm font-semibold">Chào, @User.Identity.Name</span>
+                <img src="https://ui-avatars.com/api/?name=@User.Identity.Name&background=2563eb&color=fff" class="w-8 h-8 rounded-full" />
+            </div>
+        </div>
+    </header>
+
+    <div class="max-w-7xl mx-auto w-full px-4 py-8 flex-1 flex flex-col md:flex-row gap-8">
+        <!-- Sidebar -->
+        <aside class="w-full md:w-64 flex-shrink-0">
+            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sticky top-24">
+                <div class="mb-6 px-3 flex flex-col items-center border-b pb-6">
+                    <img src="https://ui-avatars.com/api/?name=@User.Identity.Name&background=2563eb&color=fff&size=64" class="w-16 h-16 rounded-full border-4 border-white shadow-sm mb-3" />
+                    <h3 class="font-bold text-gray-900 text-center">@User.Identity.Name</h3>
+                    <p class="text-xs text-gray-500">Ứng viên</p>
+                </div>
+                @{
+                    var currentPath = Context.Request.Path.Value ?? "";
+                    bool isProfile = currentPath.StartsWith("/Candidate/Profile", StringComparison.OrdinalIgnoreCase);
+                    bool isResume = currentPath.StartsWith("/Candidate/Resume", StringComparison.OrdinalIgnoreCase);
+                    bool isApplied = currentPath.StartsWith("/Candidate/Dashboard/AppliedJobs", StringComparison.OrdinalIgnoreCase);
+                    bool isDashboard = (currentPath.Equals("/Candidate/Dashboard", StringComparison.OrdinalIgnoreCase) 
+                                        || currentPath.Equals("/Candidate/Dashboard/Index", StringComparison.OrdinalIgnoreCase)) && !isApplied;
+
+                    string activeClass = "flex items-center gap-3 px-3 py-2.5 bg-blue-50 text-primary rounded-xl font-bold transition";
+                    string inactiveClass = "flex items-center gap-3 px-3 py-2.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900 rounded-xl font-medium transition";
+                }
+                <nav class="space-y-1.5">
+                    <a href="/Candidate/Dashboard" class="@(isDashboard ? activeClass : inactiveClass)">
+                        <i data-lucide="layout-dashboard" class="w-5 h-5 @(isDashboard ? "text-primary" : "text-slate-400")"></i>
+                        <span>Tổng quan</span>
+                    </a>
+                    <a href="/Candidate/Profile" class="@(isProfile ? activeClass : inactiveClass)">
+                        <i data-lucide="user" class="w-5 h-5 @(isProfile ? "text-primary" : "text-slate-400")"></i>
+                        <span>Hồ sơ cá nhân</span>
+                    </a>
+                    <a href="/Candidate/Resume" class="@(isResume ? activeClass : inactiveClass)">
+                        <i data-lucide="file-text" class="w-5 h-5 @(isResume ? "text-primary" : "text-slate-400")"></i>
+                        <span>Quản lý CV</span>
+                    </a>
+                    <a href="/Candidate/Dashboard/AppliedJobs" class="@(isApplied ? activeClass : inactiveClass)">
+                        <i data-lucide="briefcase" class="w-5 h-5 @(isApplied ? "text-primary" : "text-slate-400")"></i>
+                        <span>Việc đã ứng tuyển</span>
+                    </a>
+                    <a href="/Auth/Logout" class="flex items-center gap-3 px-3 py-2.5 text-rose-600 hover:bg-rose-50 mt-4 rounded-xl font-medium transition border border-transparent hover:border-rose-100">
+                        <i data-lucide="log-out" class="w-5 h-5 text-rose-500"></i>
+                        <span>Đăng xuất</span>
+                    </a>
+                </nav>
+            </div>
+        </aside>
+        <!-- Main Content -->
+        <main class="flex-1">
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="bg-emerald-50 border border-emerald-200 p-4 mb-6 rounded-2xl flex items-center gap-3 text-emerald-800">
+                    <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600 flex-shrink-0"></i>
+                    <p class="text-sm font-semibold">@TempData["SuccessMessage"]</p>
+                </div>
+            }
+            @if (TempData["ErrorMessage"] != null)
+            {
+                <div class="bg-rose-50 border border-rose-200 p-4 mb-6 rounded-2xl flex items-center gap-3 text-rose-800">
+                    <i data-lucide="alert-circle" class="w-5 h-5 text-rose-600 flex-shrink-0"></i>
+                    <p class="text-sm font-semibold">@TempData["ErrorMessage"]</p>
+                </div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+    <partial name="_ModernControlsScripts" />
+    <partial name="_ToastNotification" />
     @await RenderSectionAsync("Scripts", required: false)
-}
+</body>
+</html>

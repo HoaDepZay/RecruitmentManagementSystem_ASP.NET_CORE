@@ -37,14 +37,6 @@ namespace RMS.Core.Entities
         /// <summary>Địa điểm làm việc mong muốn</summary>
         public int? DesiredLocationId { get; set; }
 
-        /// <summary>Tỉnh/Thành phố (Bộ địa chỉ mới VN)</summary>
-        [MaxLength(150)]
-        public string DesiredProvince { get; set; }
-
-        /// <summary>Phường/Xã (Bộ địa chỉ mới VN)</summary>
-        [MaxLength(150)]
-        public string DesiredWard { get; set; }
-
         /// <summary>Ngành nghề mong muốn</summary>
         public int? DesiredCategoryId { get; set; }
 

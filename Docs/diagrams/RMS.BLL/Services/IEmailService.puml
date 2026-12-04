@@ -1,5 +1,0 @@
-@startuml
-interface IEmailService {
-    SendEmailAsync(toEmail:string, subject:string, body:string) : Task
-}
-@enduml

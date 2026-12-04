@@ -1,6 +1,0 @@
-@startuml
-class HomeTopBrandsViewComponent {
-    + Invoke(model:HomePageViewModel) : IViewComponentResult
-}
-ViewComponent <|-- HomeTopBrandsViewComponent
-@enduml

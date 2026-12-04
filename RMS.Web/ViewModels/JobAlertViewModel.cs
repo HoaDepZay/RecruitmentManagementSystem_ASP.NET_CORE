@@ -55,11 +55,4 @@ namespace RMS.Web.ViewModels
         public List<CategorySelectItem> Categories { get; set; } = new List<CategorySelectItem>();
         public List<LocationSelectItem> Locations { get; set; } = new List<LocationSelectItem>();
     }
-
-    /// <summary>ViewModel danh sách việc làm hiện khớp với một Job Alert.</summary>
-    public class JobAlertMatchesViewModel
-    {
-        public JobAlertDto Alert { get; set; }
-        public List<JobDetailDto> Jobs { get; set; } = new List<JobDetailDto>();
-    }
 }

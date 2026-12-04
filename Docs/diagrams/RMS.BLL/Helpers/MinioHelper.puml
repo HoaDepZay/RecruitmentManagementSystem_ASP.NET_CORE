@@ -1,5 +1,0 @@
-@startuml
-class MinioHelper {
-    + {static} UploadCV(fileStream:Stream, fileName:string) : string
-}
-@enduml

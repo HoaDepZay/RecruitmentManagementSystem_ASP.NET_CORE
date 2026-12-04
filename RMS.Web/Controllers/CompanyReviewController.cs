@@ -29,7 +29,7 @@ namespace RMS.Web.Controllers
 
         /// <summary>GET /CompanyReview/Create?companyId={id} - Form tạo đánh giá</summary>
         [HttpGet]
-        [Authorize(Roles = "CANDIDATE,Candidate")]
+        [Authorize]
         public async Task<IActionResult> Create(int companyId)
         {
             var company = _unitOfWork.Companies.GetById(companyId);
@@ -48,7 +48,7 @@ namespace RMS.Web.Controllers
 
         /// <summary>POST /CompanyReview/Create - Lưu đánh giá mới</summary>
         [HttpPost]
-        [Authorize(Roles = "CANDIDATE,Candidate")]
+        [Authorize]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(CompanyReviewViewModel model)
         {
@@ -89,7 +89,7 @@ namespace RMS.Web.Controllers
 
         /// <summary>GET /CompanyReview/Edit/{id} - Form chỉnh sửa đánh giá</summary>
         [HttpGet]
-        [Authorize(Roles = "CANDIDATE,Candidate")]
+        [Authorize]
         public async Task<IActionResult> Edit(int id)
         {
             var candidateId = GetCurrentCandidateId();
@@ -122,7 +122,7 @@ namespace RMS.Web.Controllers
 
         /// <summary>POST /CompanyReview/Edit/{id} - Lưu chỉnh sửa đánh giá</summary>
         [HttpPost]
-        [Authorize(Roles = "CANDIDATE,Candidate")]
+        [Authorize]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, CompanyReviewViewModel model)
         {

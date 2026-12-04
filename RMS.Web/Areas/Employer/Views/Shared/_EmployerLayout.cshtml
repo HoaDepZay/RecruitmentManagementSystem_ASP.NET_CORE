@@ -1,7 +1,292 @@
-@{
-    Layout = "~/Views/Shared/_PortalLayout.cshtml";
-}
-@RenderBody()
-@section Scripts {
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Employer ATS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Montserrat"', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+                        montserrat: ['"Montserrat"', 'sans-serif']
+                    },
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#10b981'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        *, *::before, *::after, html, body, input, button, select, textarea {
+            font-family: 'Montserrat', sans-serif !important;
+        }
+    </style>
+    <partial name="_ModernControlsStyles" />
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
+</head>
+<body class="bg-slate-50 flex h-screen overflow-hidden font-sans text-slate-800">
+    <!-- Sidebar -->
+    <aside class="w-64 bg-slate-900 text-slate-300 flex-shrink-0 flex flex-col">
+        <div class="h-16 flex items-center px-6 border-b border-slate-800 bg-slate-950">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white shadow-sm shadow-blue-500/30">
+                    <i data-lucide="briefcase" class="w-4 h-4"></i>
+                </div>
+                <span class="text-base font-bold text-white tracking-wide">Employer ATS</span>
+            </div>
+        </div>
+        @{
+            var currentPath = Context.Request.Path.Value ?? "";
+            bool isDashboard = currentPath.Equals("/Employer/Dashboard", StringComparison.OrdinalIgnoreCase);
+            bool isJob = currentPath.StartsWith("/Employer/Job", StringComparison.OrdinalIgnoreCase);
+            bool isCandidates = currentPath.StartsWith("/Employer/Candidates", StringComparison.OrdinalIgnoreCase);
+            bool isCompany = currentPath.StartsWith("/Employer/CompanyProfile", StringComparison.OrdinalIgnoreCase);
+            bool isMember = currentPath.StartsWith("/Employer/Member", StringComparison.OrdinalIgnoreCase);
+        }
+        <div class="p-4 flex flex-col gap-1 flex-1 overflow-y-auto">
+            <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 mt-4 px-2">Quản trị</p>
+            <a href="/Employer/Dashboard" class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition @(isDashboard ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-semibold" : "hover:bg-slate-800 hover:text-white")">
+                <i data-lucide="layout-dashboard" class="w-5 h-5 @(isDashboard ? "text-white" : "text-slate-400")"></i>
+                <span>Tổng quan</span>
+            </a>
+            
+            <div class="space-y-0.5">
+                <a href="/Employer/Job" class="flex items-center justify-between px-3 py-2.5 rounded-xl font-medium transition @(isJob ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-semibold" : "hover:bg-slate-800 hover:text-white")">
+                    <span class="flex items-center gap-3">
+                        <i data-lucide="briefcase" class="w-5 h-5 @(isJob ? "text-white" : "text-slate-400")"></i>
+                        <span>Tin tuyển dụng</span>
+                    </span>
+                </a>
+                @{
+                    var sidebarRole = User.FindFirst("CompanyRole")?.Value ?? "";
+                    bool canPostSidebar = sidebarRole == "ADMIN" || sidebarRole == "HR_MANAGER";
+                }
+                @if (isJob && canPostSidebar)
+                {
+                    <div class="pl-8 pt-1 pb-1 space-y-1 text-xs">
+                        <a href="/Employer/Job/Create" class="flex items-center gap-2 py-1.5 px-2 rounded-lg font-semibold text-blue-300 hover:text-white hover:bg-slate-800 transition">
+                            <i data-lucide="plus-circle" class="w-4 h-4 text-blue-400"></i>
+                            <span>Đăng tin mới</span>
+                        </a>
+                    </div>
+                }
+            </div>
+
+            <a href="/Employer/Candidates" class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition @(isCandidates ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-semibold" : "hover:bg-slate-800 hover:text-white")">
+                <i data-lucide="users" class="w-5 h-5 @(isCandidates ? "text-white" : "text-slate-400")"></i>
+                <span>Ứng viên (Kanban)</span>
+            </a>
+            
+            <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 mt-6 px-2">Công ty</p>
+            <a href="/Employer/CompanyProfile" class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition @(isCompany ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-semibold" : "hover:bg-slate-800 hover:text-white")">
+                <i data-lucide="building-2" class="w-5 h-5 @(isCompany ? "text-white" : "text-slate-400")"></i>
+                <span>Hồ sơ công ty</span>
+            </a>
+            <a href="/Employer/Member" class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition @(isMember ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30 font-semibold" : "hover:bg-slate-800 hover:text-white")">
+                <i data-lucide="user-cog" class="w-5 h-5 @(isMember ? "text-white" : "text-slate-400")"></i>
+                <span>Quản lý thành viên</span>
+            </a>
+        </div>
+        <div class="p-4 border-t border-slate-800 flex flex-col gap-2">
+            <a href="/" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-slate-400 hover:text-white hover:bg-slate-800 transition">
+                <i data-lucide="home" class="w-4 h-4"></i>
+                <span>Về trang chủ</span>
+            </a>
+            <a href="/Auth/Logout" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 transition">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+                <span>Đăng xuất</span>
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <!-- Topbar -->
+        <header class="h-16 bg-white shadow-xs border-b border-slate-200/80 flex items-center justify-between px-8 flex-shrink-0">
+            <h1 class="text-xl font-bold text-slate-800">@ViewData["Title"]</h1>
+            <div class="flex items-center gap-6">
+                <!-- Real-time Notification Bell (UC-E15 - SignalR) -->
+                <div class="relative" x-data="employerNotifications()" x-init="init()">
+                    <button @@click="toggle()" class="relative p-2 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition" title="Thông báo">
+                        <i data-lucide="bell" class="w-5 h-5" :class="ringing ? 'animate-bounce text-blue-600' : ''"></i>
+                        <span x-show="unreadCount > 0" x-text="unreadCount > 99 ? '99+' : unreadCount"
+                              class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center ring-2 ring-white"
+                              style="display: none;"></span>
+                    </button>
+
+                    <!-- Notification Dropdown Panel -->
+                    <div x-show="open" @@click.away="open = false" x-transition
+                         class="absolute right-0 mt-2 w-96 bg-white rounded-2xl shadow-xl border border-slate-200/80 z-50 overflow-hidden"
+                         style="display: none;">
+                        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                            <div class="flex items-center gap-2">
+                                <span class="text-sm font-bold text-slate-800">Thông báo</span>
+                                <span x-show="unreadCount > 0" x-text="unreadCount + ' mới'" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700"></span>
+                            </div>
+                            <button x-show="unreadCount > 0" @@click="markAllRead()" class="text-xs font-semibold text-blue-600 hover:text-blue-700">
+                                Đánh dấu đã đọc tất cả
+                            </button>
+                        </div>
+
+                        <div class="max-h-96 overflow-y-auto divide-y divide-slate-100">
+                            <template x-if="items.length === 0">
+                                <div class="p-8 text-center text-slate-400 text-xs">
+                                    <p class="font-semibold text-slate-500">Chưa có thông báo nào</p>
+                                    <p class="mt-1">Bạn sẽ nhận thông báo real-time khi có ứng viên mới nộp CV.</p>
+                                </div>
+                            </template>
+                            <template x-for="item in items" :key="item.id + '-' + item.createdAt">
+                                <div @@click="markRead(item)"
+                                     class="px-4 py-3 hover:bg-slate-50 cursor-pointer transition flex items-start gap-3"
+                                     :class="!item.isRead ? 'bg-blue-50/40' : ''">
+                                    <span class="w-2 h-2 rounded-full mt-1.5 flex-shrink-0" :class="!item.isRead ? 'bg-blue-600' : 'bg-transparent'"></span>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-xs font-bold text-slate-800 truncate" x-text="item.title"></p>
+                                        <p class="text-xs text-slate-600 mt-0.5 leading-relaxed" x-text="item.content"></p>
+                                        <p class="text-[11px] text-slate-400 mt-1" x-text="item.timeAgo || item.createdAt"></p>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Live SignalR Toast Popup -->
+                    <div x-show="liveToast" x-transition
+                         class="fixed bottom-6 right-6 z-50 max-w-sm bg-slate-900 text-white p-4 rounded-2xl shadow-2xl border border-slate-700 flex items-start gap-3"
+                         style="display: none;">
+                        <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center flex-shrink-0">
+                            <i data-lucide="bell-ring" class="w-4 h-4 text-white"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-xs font-bold text-blue-300" x-text="liveToast?.title"></p>
+                            <p class="text-xs text-slate-200 mt-0.5" x-text="liveToast?.content"></p>
+                            <a x-show="liveToast?.linkUrl" :href="liveToast?.linkUrl" class="inline-block text-[11px] font-bold text-blue-400 hover:text-blue-300 mt-1.5 underline">
+                                Xem ngay →
+                            </a>
+                        </div>
+                        <button @@click="liveToast = null" class="text-slate-400 hover:text-white text-xs">✕</button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 border-l border-slate-200 pl-6">
+                    <div class="text-right hidden md:block">
+                        <p class="text-sm font-bold text-slate-800">@(User.FindFirst("CompanyName")?.Value ?? User.Identity?.Name ?? "Doanh nghiệp")</p>
+                        <p class="text-xs text-slate-500 font-medium">
+                            @(User.FindFirst("CompanyRole")?.Value switch
+                            {
+                                "ADMIN" => "Quản trị viên (ADMIN)",
+                                "HR_MANAGER" => "Trưởng nhóm HR",
+                                "HR_STAFF" => "Chuyên viên HR",
+                                _ => "Nhà tuyển dụng"
+                            })
+                        </p>
+                    </div>
+                    <img src="https://ui-avatars.com/api/?name=@(System.Net.WebUtility.UrlEncode(User.Identity?.Name ?? "HR"))&background=2563eb&color=fff" class="w-9 h-9 rounded-full shadow-xs" />
+                </div>
+            </div>
+        </header>
+        <!-- Content -->
+        <div class="flex-1 overflow-auto p-8">
+            <div class="max-w-6xl mx-auto">
+                @RenderBody()
+            </div>
+        </div>
+    </main>
+    <partial name="_ModernControlsScripts" />
+    <script>
+        function employerNotifications() {
+            return {
+                open: false,
+                unreadCount: 0,
+                items: [],
+                ringing: false,
+                liveToast: null,
+                toastTimer: null,
+                async init() {
+                    await this.loadRecent();
+                    this.connectSignalR();
+                },
+                toggle() {
+                    this.open = !this.open;
+                    if (this.open) this.loadRecent();
+                },
+                async loadRecent() {
+                    try {
+                        const res = await fetch('/Employer/Notification/Recent?take=15');
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        if (data.success) {
+                            this.unreadCount = data.unreadCount || 0;
+                            this.items = data.items || [];
+                        }
+                    } catch (e) { }
+                },
+                async markRead(item) {
+                    if (!item.isRead && item.id > 0) {
+                        item.isRead = true;
+                        this.unreadCount = Math.max(0, this.unreadCount - 1);
+                        try {
+                            const res = await fetch('/Employer/Notification/MarkRead/' + item.id, { method: 'POST' });
+                            if (res.ok) {
+                                const data = await res.json();
+                                if (typeof data.unreadCount === 'number') this.unreadCount = data.unreadCount;
+                            }
+                        } catch (e) { }
+                    }
+                    if (item.linkUrl) {
+                        window.location.href = item.linkUrl;
+                    }
+                },
+                async markAllRead() {
+                    try {
+                        const res = await fetch('/Employer/Notification/MarkAllRead', { method: 'POST' });
+                        if (res.ok) {
+                            this.unreadCount = 0;
+                            this.items.forEach(i => i.isRead = true);
+                        }
+                    } catch (e) { }
+                },
+                connectSignalR() {
+                    if (typeof signalR === 'undefined') return;
+                    const connection = new signalR.HubConnectionBuilder()
+                        .withUrl('/signalr/hubs')
+                        .withAutomaticReconnect()
+                        .build();
+
+                    connection.on('ReceiveNotification', (payload) => {
+                        const item = {
+                            id: payload?.id || 0,
+                            title: payload?.title || 'Thông báo mới',
+                            content: payload?.content || '',
+                            isRead: false,
+                            createdAt: payload?.createdAt || '',
+                            timeAgo: payload?.timeAgo || 'Vừa xong',
+                            linkUrl: payload?.linkUrl || null
+                        };
+                        this.items.unshift(item);
+                        this.unreadCount += 1;
+                        this.ringing = true;
+                        setTimeout(() => { this.ringing = false; }, 3000);
+
+                        this.liveToast = item;
+                        if (this.toastTimer) clearTimeout(this.toastTimer);
+                        this.toastTimer = setTimeout(() => { this.liveToast = null; }, 6000);
+                    });
+
+                    connection.start().catch(() => { });
+                }
+            };
+        }
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
-}
+</body>
+</html>

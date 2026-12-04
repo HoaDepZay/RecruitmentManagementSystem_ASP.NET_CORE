@@ -49,39 +49,19 @@
     }
 
     .flatpickr-current-month {
-        font-size: 0.95rem !important;
+        font-size: 1rem !important;
         font-weight: 700 !important;
         padding-top: 4px !important;
         color: #0f172a !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        gap: 6px !important;
-        width: 78% !important;
-        left: 11% !important;
-    }
-
-    .flatpickr-current-month span.cur-month {
-        font-weight: 700 !important;
-        color: #0f172a !important;
-        margin-left: 0 !important;
     }
 
     .flatpickr-current-month .flatpickr-monthDropdown-months {
         font-weight: 700 !important;
         border-radius: 0.5rem !important;
-        padding: 2px 6px !important;
+        padding: 4px 6px !important;
         background: #f8fafc !important;
         border: 1px solid #e2e8f0 !important;
         cursor: pointer !important;
-        appearance: auto !important;
-        -webkit-appearance: auto !important;
-        background-image: none !important;
-        max-width: 155px !important;
-    }
-
-    .flatpickr-current-month .numInputWrapper {
-        width: 64px !important;
     }
 
     .flatpickr-current-month .flatpickr-monthDropdown-months:hover {
@@ -210,7 +190,7 @@
 
     /* --- NATIVE SELECT MODERN ENHANCEMENT --- */
     select.modern-select,
-    select:not([multiple]):not([size]):not(.flatpickr-monthDropdown-months) {
+    select:not([multiple]):not([size]) {
         appearance: none !important;
         -webkit-appearance: none !important;
         -moz-appearance: none !important;
@@ -225,12 +205,12 @@
     }
 
     select.modern-select:hover,
-    select:not([multiple]):not([size]):not(.flatpickr-monthDropdown-months):hover {
+    select:not([multiple]):not([size]):hover {
         border-color: #93c5fd !important;
     }
 
     select.modern-select:focus,
-    select:not([multiple]):not([size]):not(.flatpickr-monthDropdown-months):focus {
+    select:not([multiple]):not([size]):focus {
         border-color: #2563eb !important;
         outline: none !important;
         box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;

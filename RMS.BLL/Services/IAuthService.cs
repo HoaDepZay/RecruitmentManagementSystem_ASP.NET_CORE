@@ -6,7 +6,6 @@ namespace RMS.BLL.Services
     public interface IAuthService
     {
         Task<AuthResultDto> LoginAsync(LoginDto dto);
-        Task<AuthResultDto> LoginWithGoogleAsync(string email, string fullName, string avatarUrl, string userAgent, string ipAddress);
         Task<AuthResultDto> VerifyLoginOtpAsync(VerifyOtpDto dto, string userAgent, string ipAddress);
         Task<AuthResultDto> RegisterAsync(RegisterDto dto);
         Task<AuthResultDto> VerifyRegisterOtpAsync(VerifyOtpDto dto);

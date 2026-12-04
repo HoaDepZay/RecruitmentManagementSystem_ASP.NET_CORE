@@ -1,8 +1,0 @@
-@startuml
-class DashboardController {
-    - <<readonly>> _unitOfWork : IUnitOfWork
-    + DashboardController(unitOfWork:IUnitOfWork)
-    + Index() : IActionResult
-}
-Controller <|-- DashboardController
-@enduml

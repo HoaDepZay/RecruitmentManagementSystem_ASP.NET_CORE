@@ -1,6 +1,5 @@
 ﻿using System.Security.Claims;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RMS.BLL.DTOs;
 using RMS.BLL.Services;
@@ -8,7 +7,6 @@ using RMS.BLL.Services;
 namespace RMS.Web.Areas.Employer.Controllers
 {
     [Area("Employer")]
-    [Authorize(Roles = "EMPLOYER,Employer")]
     public class EmployerController : Controller
     {
         private readonly ICompanyService _companyService;
@@ -20,8 +18,7 @@ namespace RMS.Web.Areas.Employer.Controllers
             _applicationService = applicationService;
         }
 
-        [HttpGet("/Employer/CreateJob")]
-        [HttpGet("/Employer/Employer/CreateJob")]
+        [HttpGet]
         public IActionResult CreateJob()
         {
             return RedirectToAction("Create", "Job");

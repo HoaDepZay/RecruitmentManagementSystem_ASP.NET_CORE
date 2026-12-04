@@ -28,7 +28,7 @@
             <span>Tải lên CV mới</span>
         </h2>
 
-        <form id="uploadCvForm" x-on:submit.prevent="submitUpload" class="space-y-5">
+        <form id="uploadCvForm" @@submit.prevent="submitUpload" class="space-y-5">
             @Html.AntiForgeryToken()
 
             <!-- Drag and drop upload zone -->

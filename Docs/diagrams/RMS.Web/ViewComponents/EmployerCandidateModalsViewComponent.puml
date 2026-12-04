@@ -1,6 +1,0 @@
-@startuml
-class EmployerCandidateModalsViewComponent {
-    + Invoke(model:EmployerCandidateDetailViewModel) : IViewComponentResult
-}
-ViewComponent <|-- EmployerCandidateModalsViewComponent
-@enduml

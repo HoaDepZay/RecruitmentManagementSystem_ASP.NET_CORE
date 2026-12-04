@@ -190,11 +190,10 @@ namespace RMS.DAL
                 .HasForeignKey(fc => fc.CompanyId)
                 .WillCascadeOnDelete(false);
 
-            // CandidateCareerExpectation → Candidate (no cascade)
+            // CandidateCareerExpectation → Candidate (1-1, no cascade)
             modelBuilder.Entity<CandidateCareerExpectation>()
                 .HasRequired(ce => ce.Candidate)
-                .WithMany()
-                .HasForeignKey(ce => ce.CandidateId)
+                .WithOptional(c => c.CareerExpectation)
                 .WillCascadeOnDelete(false);
 
             // CandidateCareerExpectation → Location (optional)

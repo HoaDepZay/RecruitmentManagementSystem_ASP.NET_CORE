@@ -1,6 +1,0 @@
-@startuml
-class JobDetailSidebarViewComponent {
-    + Invoke(model:JobDetailPageViewModel) : IViewComponentResult
-}
-ViewComponent <|-- JobDetailSidebarViewComponent
-@enduml

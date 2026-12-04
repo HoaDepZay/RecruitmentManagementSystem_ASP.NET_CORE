@@ -78,19 +78,6 @@ namespace RMS.BLL.DTOs
         public DateTime? UpdatedAt { get; set; }
     }
 
-    public class CandidateInterviewInvitationDto
-    {
-        public int ApplicationId { get; set; }
-        public int JobId { get; set; }
-        public string JobTitle { get; set; }
-        public string CompanyName { get; set; }
-        public string InterviewType { get; set; }
-        public string InterviewTime { get; set; }
-        public string InterviewLocation { get; set; }
-        public string Note { get; set; }
-        public DateTime InvitedAt { get; set; }
-    }
-
     public class ServiceResultDto
     {
         public bool Success { get; set; }

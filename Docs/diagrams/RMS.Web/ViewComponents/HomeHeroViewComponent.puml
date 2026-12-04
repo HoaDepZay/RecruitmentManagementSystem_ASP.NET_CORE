@@ -1,6 +1,0 @@
-@startuml
-class HomeHeroViewComponent {
-    + Invoke(model:HomePageViewModel) : IViewComponentResult
-}
-ViewComponent <|-- HomeHeroViewComponent
-@enduml

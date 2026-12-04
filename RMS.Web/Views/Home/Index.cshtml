@@ -1,222 +1,108 @@
-@model RMS.Web.ViewModels.HomePageViewModel
+@model IEnumerable<RMS.Core.Entities.Job>
 @{
-    ViewData["Title"] = "Trang chủ - Tìm việc làm & Tuyển dụng hàng đầu";
+    ViewData["Title"] = "Trang chủ";
 }
 
-<vc:home-hero model="Model" />
-
-<!-- 2. THIN PROMO STRIP -->
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-5">
-    <div class="bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-100/80 border border-emerald-200/80 rounded-2xl px-5 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-            <span class="w-8 h-8 rounded-full bg-[#00b14f] text-white flex items-center justify-center flex-shrink-0">
-                <i data-lucide="shield-check" class="w-4 h-4"></i>
-            </span>
-            <p class="text-xs sm:text-sm font-bold text-slate-800">
-                Tất cả doanh nghiệp trên <span class="text-[#00b14f]">NexusTalent</span> đều được kiểm duyệt giấy phép kinh doanh &amp; mã số thuế minh bạch.
-            </p>
+<!-- Hero Section -->
+<div class="relative bg-white overflow-hidden">
+    <div class="max-w-7xl mx-auto">
+        <div class="relative z-10 pb-8 bg-white sm:pb-16 md:pb-20 lg:max-w-2xl lg:w-full lg:pb-28 xl:pb-32 pt-16">
+            <main class="mt-10 mx-auto max-w-7xl px-4 sm:mt-12 sm:px-6 md:mt-16 lg:mt-20 lg:px-8 xl:mt-28">
+                <div class="sm:text-center lg:text-left">
+                    <h1 class="text-4xl tracking-tight font-black text-gray-900 sm:text-5xl md:text-6xl">
+                        <span class="block xl:inline">Tìm kiếm công việc</span>
+                        <span class="block text-primary xl:inline">mơ ước của bạn</span>
+                    </h1>
+                    <p class="mt-3 text-base text-gray-500 sm:mt-5 sm:text-lg sm:max-w-xl sm:mx-auto md:mt-5 md:text-xl lg:mx-0">
+                        Kết nối với hàng ngàn nhà tuyển dụng hàng đầu. Khám phá các cơ hội nghề nghiệp tốt nhất ngay hôm nay.
+                    </p>
+                    <div class="mt-8 sm:flex sm:justify-center lg:justify-start">
+                        <form action="/Job" method="GET" class="w-full flex gap-2">
+                            <div class="relative flex-1">
+                                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                                    <i data-lucide="search" class="w-5 h-5 text-slate-400"></i>
+                                </div>
+                                <input type="text" name="q" class="block w-full pl-11 pr-3 py-4 border border-slate-300 rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition text-slate-800" placeholder="Vị trí, kỹ năng, tên công ty...">
+                            </div>
+                            <button type="submit" class="inline-flex items-center gap-2 px-8 py-4 border border-transparent text-base font-bold rounded-xl text-white bg-primary hover:bg-blue-700 md:text-lg transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg">
+                                <i data-lucide="search" class="w-5 h-5"></i>
+                                <span>Tìm việc</span>
+                            </button>
+                        </form>
+                    </div>
+                    <div class="mt-6 flex gap-4 text-sm text-slate-500 sm:justify-center lg:justify-start font-semibold">
+                        <span class="inline-flex items-center gap-1"><i data-lucide="check" class="w-4 h-4 text-emerald-500"></i> +10,000 việc làm</span>
+                        <span class="inline-flex items-center gap-1"><i data-lucide="check" class="w-4 h-4 text-emerald-500"></i> Cập nhật hàng ngày</span>
+                    </div>
+                </div>
+            </main>
         </div>
-        <a href="#top-brands-section" class="inline-flex items-center gap-1.5 bg-[#00b14f] hover:bg-[#009643] text-white text-xs font-bold px-4 py-2 rounded-full transition flex-shrink-0">
-            <span>Xem Thương hiệu lớn</span>
-            <i data-lucide="arrow-down" class="w-3.5 h-3.5"></i>
-        </a>
+    </div>
+    <div class="lg:absolute lg:inset-y-0 lg:right-0 lg:w-1/2 bg-slate-50 hidden lg:flex items-center justify-center">
+        <i data-lucide="briefcase" class="w-48 h-48 text-slate-200 stroke-[1]"></i>
     </div>
 </div>
 
-<!-- 3. SECTION: VIỆC LÀM TỐT NHẤT (3-COL GRID WITH CHIPS & PAGINATION) -->
-<section id="best-jobs-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-            <div class="flex items-center gap-3 flex-wrap">
-                <h2 class="text-xl sm:text-2xl font-extrabold text-[#00b14f] tracking-tight">Việc làm tốt nhất</h2>
-                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#009643] border border-emerald-200 text-[11px] font-bold">
-                    <i data-lucide="sparkles" class="w-3 h-3"></i>
-                    <span>Tuyển chọn hôm nay</span>
-                </span>
+<!-- Featured Jobs Section -->
+<div class="bg-slate-50 py-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between items-end mb-8">
+            <div>
+                <h2 class="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                    <span>Việc làm mới nhất</span>
+                    <i data-lucide="flame" class="w-7 h-7 text-amber-500"></i>
+                </h2>
+                <p class="mt-2 text-slate-600">Hàng ngàn cơ hội đang chờ đón bạn.</p>
             </div>
-
-            <div class="flex items-center gap-3">
-                <a href="/Job" class="text-xs sm:text-sm font-bold text-slate-700 hover:text-[#00b14f] transition underline-offset-4 hover:underline">
-                    Xem tất cả
-                </a>
-                <div class="flex items-center gap-1.5">
-                    <button id="best-prev-btn" type="button"
-                            class="w-8 h-8 rounded-full border border-slate-200 hover:border-[#00b14f] hover:text-[#00b14f] disabled:opacity-40 flex items-center justify-center transition">
-                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
-                    </button>
-                    <span id="best-page-indicator" class="text-xs font-bold text-slate-500 px-1.5 min-w-[72px] text-center">1 / 1 trang</span>
-                    <button id="best-next-btn" type="button"
-                            class="w-8 h-8 rounded-full border border-slate-200 hover:border-[#00b14f] hover:text-[#00b14f] disabled:opacity-40 flex items-center justify-center transition">
-                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
-                    </button>
-                </div>
-            </div>
+            <a href="/Job" class="inline-flex items-center gap-1 text-primary font-bold hover:underline hidden sm:inline-flex">
+                <span>Xem tất cả</span>
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </a>
         </div>
 
-        <!-- Quick Filter Chips -->
-        <div class="flex items-center gap-2 overflow-x-auto pb-3 mb-4 border-b border-slate-100">
-            <span class="text-xs font-bold text-slate-500 flex items-center gap-1.5 flex-shrink-0 mr-1">
-                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
-                <span>Lọc nhanh:</span>
-            </span>
-            <button type="button" data-best-filter="ALL" class="px-3.5 py-1.5 rounded-full text-xs font-bold border bg-[#00b14f] text-white border-[#00b14f] transition flex-shrink-0">
-                Ngẫu nhiên
-            </button>
-            <button type="button" data-best-filter="HCM" class="px-3.5 py-1.5 rounded-full text-xs font-bold border bg-slate-100 text-slate-700 border-transparent hover:border-[#00b14f] transition flex-shrink-0">
-                TP. Hồ Chí Minh
-            </button>
-            <button type="button" data-best-filter="HN" class="px-3.5 py-1.5 rounded-full text-xs font-bold border bg-slate-100 text-slate-700 border-transparent hover:border-[#00b14f] transition flex-shrink-0">
-                Hà Nội
-            </button>
-            <button type="button" data-best-filter="DN" class="px-3.5 py-1.5 rounded-full text-xs font-bold border bg-slate-100 text-slate-700 border-transparent hover:border-[#00b14f] transition flex-shrink-0">
-                Đà Nẵng
-            </button>
-            <button type="button" data-best-filter="REMOTE" class="px-3.5 py-1.5 rounded-full text-xs font-bold border bg-slate-100 text-slate-700 border-transparent hover:border-[#00b14f] transition flex-shrink-0">
-                Làm việc từ xa (Remote)
-            </button>
-            <button type="button" data-best-filter="HIGH_SALARY" class="px-3.5 py-1.5 rounded-full text-xs font-bold border bg-slate-100 text-slate-700 border-transparent hover:border-[#00b14f] transition flex-shrink-0">
-                Lương trên 30 triệu
-            </button>
-        </div>
-
-        <!-- 3-Column Job Grid -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            @foreach (var job in Model.BestJobs)
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            @foreach (var job in Model)
             {
-                <div data-best-card
-                     data-loc-code="@job.LocationCode"
-                     data-job-type="@job.JobType"
-                     data-salary-max="@(job.SalaryMax ?? 0)">
-                    <vc:job-card job="@job" />
+                <div class="bg-white rounded-2xl p-6 shadow-xs border border-slate-200/80 hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group cursor-pointer">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="flex gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 group-hover:text-primary transition-colors">
+                                <i data-lucide="building-2" class="w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-lg text-slate-900 group-hover:text-primary transition-colors">@job.Title</h3>
+                                <p class="text-sm text-slate-500">@(job.Company?.CompanyName ?? "Công ty ẩn danh")</p>
+                            </div>
+                        </div>
+                        <button class="text-slate-400 hover:text-rose-500 transition-colors">
+                            <i data-lucide="heart" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap gap-2 mb-4">
+                        <span class="inline-flex items-center gap-1 px-3 py-1 bg-blue-50 text-blue-600 rounded-lg text-xs font-semibold">
+                            <i data-lucide="briefcase" class="w-3.5 h-3.5"></i>
+                            <span>@(job.JobType ?? "FULL_TIME")</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-3 py-1 bg-slate-100 text-slate-600 rounded-lg text-xs font-semibold">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400"></i>
+                            <span>@(job.JobLocations?.FirstOrDefault()?.Location?.Name ?? "Toàn quốc")</span>
+                        </span>
+                    </div>
+                    <div class="flex justify-between items-center mt-6 pt-4 border-t border-slate-100">
+                        <span class="font-bold text-emerald-600">
+                            @(job.IsSalaryAgreement ? "Thỏa thuận" : $"{(job.SalaryMin.HasValue ? job.SalaryMin.Value.ToString("N0") + " đ" : "")} - {(job.SalaryMax.HasValue ? job.SalaryMax.Value.ToString("N0") + " đ" : "")}")
+                        </span>
+                        <a href="/Job/Detail/@job.Id" class="inline-flex items-center gap-1 text-sm font-bold text-primary hover:underline">
+                            <span>Chi tiết</span>
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        </a>
+                    </div>
                 </div>
             }
         </div>
-
-        <div id="best-empty-state" class="hidden py-10 text-center">
-            <i data-lucide="search-x" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
-            <p class="text-sm font-bold text-slate-600">Chưa có tin tuyển dụng khớp bộ lọc nhanh này.</p>
-            <a href="/Job" class="inline-block mt-2 text-xs font-bold text-[#00b14f] hover:underline">Xem toàn bộ việc làm</a>
+        
+        <div class="mt-8 text-center sm:hidden">
+            <a href="/Job" class="inline-block bg-white border border-gray-300 text-gray-700 px-6 py-3 rounded-xl font-bold">Xem tất cả việc làm</a>
         </div>
     </div>
-</section>
-
-<!-- 4. 3-CARD VALUE PROPOSITION STRIP -->
-<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <a href="/Job" class="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200/70 rounded-2xl p-5 flex items-center justify-between hover:shadow-md transition group">
-            <div>
-                <p class="text-xs font-extrabold uppercase tracking-wider text-[#009643]">Khám phá</p>
-                <h3 class="text-base font-black text-slate-900 mt-1 group-hover:text-[#00b14f] transition">Việc làm IT &amp; Công nghệ</h3>
-                <p class="text-xs text-slate-500 mt-1">FPT, VNG, Grab, NAB, Bosch...</p>
-            </div>
-            <div class="w-12 h-12 rounded-2xl bg-white text-[#00b14f] flex items-center justify-center shadow-xs group-hover:scale-110 transition">
-                <i data-lucide="code-2" class="w-6 h-6"></i>
-            </div>
-        </a>
-
-        <a href="/Candidate/Resume" class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/70 rounded-2xl p-5 flex items-center justify-between hover:shadow-md transition group">
-            <div>
-                <p class="text-xs font-extrabold uppercase tracking-wider text-blue-600">Hồ sơ cá nhân</p>
-                <h3 class="text-base font-black text-slate-900 mt-1 group-hover:text-blue-700 transition">Lưu trữ &amp; Quản lý CV</h3>
-                <p class="text-xs text-slate-500 mt-1">Tải lên PDF &amp; chọn CV mặc định</p>
-            </div>
-            <div class="w-12 h-12 rounded-2xl bg-white text-blue-600 flex items-center justify-center shadow-xs group-hover:scale-110 transition">
-                <i data-lucide="file-text" class="w-6 h-6"></i>
-            </div>
-        </a>
-
-        <a href="/JobAlert" class="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200/70 rounded-2xl p-5 flex items-center justify-between hover:shadow-md transition group">
-            <div>
-                <p class="text-xs font-extrabold uppercase tracking-wider text-amber-700">Thông báo tự động</p>
-                <h3 class="text-base font-black text-slate-900 mt-1 group-hover:text-amber-700 transition">Đăng ký Job Alert</h3>
-                <p class="text-xs text-slate-500 mt-1">Không bỏ lỡ việc làm đúng kỳ vọng</p>
-            </div>
-            <div class="w-12 h-12 rounded-2xl bg-white text-amber-600 flex items-center justify-center shadow-xs group-hover:scale-110 transition">
-                <i data-lucide="bell-ring" class="w-6 h-6"></i>
-            </div>
-        </a>
-    </div>
-</section>
-
-<!-- 5. SECTION: VIỆC LÀM HẤP DẪN (2-COL JOBS + VERTICAL HIGHLIGHT BANNER) -->
-<section id="attractive-jobs-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <!-- Left 8 cols: Attractive Jobs -->
-        <div class="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6">
-            <vc:section-header model="@(new RMS.Web.ViewComponents.SectionHeaderModel {
-                Title = "Việc làm hấp dẫn",
-                BadgeText = "Lương cao",
-                Subtitle = "Tổng hợp các vị trí thu nhập nổi bật từ doanh nghiệp lớn",
-                ViewAllUrl = "/Job",
-                ViewAllLabel = "Xem thêm"
-            })" />
-
-            <!-- Category Tabs -->
-            <div class="flex flex-wrap items-center gap-2 pb-3 mb-4 border-b border-slate-100">
-                <button type="button" data-attr-cat="ALL" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-[#00b14f] text-white transition">
-                    Tất cả
-                </button>
-                @foreach (var cat in Model.Categories.Take(5))
-                {
-                    <button type="button" data-attr-cat="@cat.Id" class="px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-[#00b14f] transition">
-                        @cat.Name
-                    </button>
-                }
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                @foreach (var job in Model.AttractiveJobs)
-                {
-                    <div data-attr-card data-cats="@string.Join(",", job.CategoryIds)">
-                        <vc:job-card job="@job" />
-                    </div>
-                }
-            </div>
-        </div>
-
-        <!-- Right 3 cols: Vertical Promo Card (Matching TopCV 2000+ Banner) -->
-        <div class="lg:col-span-3 rounded-2xl bg-gradient-to-b from-[#00b14f] via-[#097a3e] to-[#064523] text-white p-6 shadow-md flex flex-col justify-between relative overflow-hidden">
-            <div class="absolute -right-10 -bottom-10 w-44 h-44 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
-            <div class="relative z-10 space-y-4">
-                <span class="inline-block bg-white/20 backdrop-blur-xs text-white text-[11px] font-extrabold px-3 py-1 rounded-full uppercase">
-                    Tuyển dụng nổi bật
-                </span>
-                <div>
-                    <p class="text-4xl font-black tracking-tight text-white">2000+</p>
-                    <p class="text-sm font-bold text-emerald-100 mt-1 leading-snug">
-                        Cơ hội nghề nghiệp tại các Doanh nghiệp VN &amp; FDI
-                    </p>
-                </div>
-                <ul class="space-y-2.5 text-xs text-emerald-50/95 pt-2">
-                    <li class="flex items-center gap-2">
-                        <i data-lucide="check-circle-2" class="w-4 h-4 text-amber-300 flex-shrink-0"></i>
-                        <span>Minh bạch mức lương &amp; phúc lợi</span>
-                    </li>
-                    <li class="flex items-center gap-2">
-                        <i data-lucide="check-circle-2" class="w-4 h-4 text-amber-300 flex-shrink-0"></i>
-                        <span>Phản hồi hồ sơ nhanh chóng</span>
-                    </li>
-                    <li class="flex items-center gap-2">
-                        <i data-lucide="check-circle-2" class="w-4 h-4 text-amber-300 flex-shrink-0"></i>
-                        <span>Đánh giá công ty từ ứng viên thật</span>
-                    </li>
-                </ul>
-            </div>
-
-            <div class="relative z-10 pt-6">
-                <a href="/Company" class="w-full inline-flex items-center justify-center gap-2 bg-white text-[#095e33] hover:bg-emerald-50 font-extrabold text-xs px-4 py-3 rounded-xl shadow transition">
-                    <span>Khám phá Doanh nghiệp</span>
-                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
-                </a>
-            </div>
-        </div>
-    </div>
-</section>
-
-<vc:home-top-brands model="Model" />
-
-<vc:home-cta-directory model="Model" />
-
-@section Scripts {
-    <script src="~/js/home.js" asp-append-version="true"></script>
-}
+</div>

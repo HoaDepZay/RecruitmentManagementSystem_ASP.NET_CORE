@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RMS.BLL.Services;
 using RMS.Core.Entities;
@@ -11,7 +10,6 @@ using RMS.Web.Areas.Admin.Models;
 namespace RMS.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
-    [Authorize(Roles = "ADMIN,Admin")]
     public class JobReportController : Controller
     {
         private readonly IUnitOfWork _unitOfWork;
@@ -113,7 +111,6 @@ namespace RMS.Web.Areas.Admin.Controllers
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public async Task<IActionResult> BlockJob(int reportId, string adminNote)
         {
             var report = _unitOfWork.JobReports.GetById(reportId);
@@ -179,7 +176,6 @@ namespace RMS.Web.Areas.Admin.Controllers
         }
 
         [HttpPost]
-        [ValidateAntiForgeryToken]
         public IActionResult Dismiss(int reportId, string adminNote)
         {
             var report = _unitOfWork.JobReports.GetById(reportId);

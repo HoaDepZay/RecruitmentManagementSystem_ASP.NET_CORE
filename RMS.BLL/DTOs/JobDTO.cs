@@ -32,14 +32,7 @@ namespace RMS.BLL.DTOs
         public string Benefits { get; set; }
 
         public List<int> CategoryIds { get; set; } = new List<int>();
-        public string CustomCategoryName { get; set; }
-
         public List<int> LocationIds { get; set; } = new List<int>();
-        public string WorkProvince { get; set; }
-        public string WorkWard { get; set; }
-
-        public string EducationLevel { get; set; }
-        public string ExperienceRequired { get; set; }
     }
 
     public class UpdateJobDto : CreateJobDto
@@ -56,8 +49,6 @@ namespace RMS.BLL.DTOs
         public string CompanyLogoUrl { get; set; }
         public string CompanyAddress { get; set; }
         public string CompanyWebsite { get; set; }
-        public string CompanySize { get; set; }
-        public string CompanyIndustry { get; set; }
 
         public string Title { get; set; }
         public int? LevelId { get; set; }
@@ -71,10 +62,6 @@ namespace RMS.BLL.DTOs
         public string JobDescription { get; set; }
         public string Benefits { get; set; }
         public string Status { get; set; }
-        public string EducationLevel { get; set; }
-        public string ExperienceRequired { get; set; }
-        public string WorkProvince { get; set; }
-        public string WorkWard { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
 

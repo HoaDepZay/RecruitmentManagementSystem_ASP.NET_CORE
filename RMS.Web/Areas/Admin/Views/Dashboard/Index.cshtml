@@ -1,125 +1,21 @@
-﻿@using RMS.Core.Entities
-@{
-    Layout = "_AdminLayout";
+﻿@{
     ViewData["Title"] = "Thống kê Hệ thống";
-    var recentCompanies = ViewBag.RecentCompanies as List<Company> ?? new List<Company>();
-    var recentJobs = ViewBag.RecentJobs as List<Job> ?? new List<Job>();
-    var companiesDict = ViewBag.CompaniesDict as Dictionary<int, string> ?? new Dictionary<int, string>();
 }
-
-<!-- Stat Cards -->
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-    <div class="bg-white p-6 rounded-2xl shadow-xs border border-slate-200/80">
-        <div class="flex items-center justify-between mb-3">
-            <p class="text-slate-500 text-xs font-bold uppercase tracking-wider">Tổng Ứng viên</p>
-            <span class="w-10 h-10 rounded-xl bg-blue-50 text-primary flex items-center justify-center">
-                <i data-lucide="users" class="w-5 h-5"></i>
-            </span>
-        </div>
-        <h3 class="text-3xl font-black text-slate-900">@ViewBag.TotalCandidates</h3>
-        <p class="text-xs text-slate-400 mt-1">Ứng viên đã tạo hồ sơ</p>
+<div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+        <p class="text-slate-500 text-sm font-medium mb-1">Tổng Ứng viên</p>
+        <h3 class="text-3xl font-black text-slate-800">14,205</h3>
     </div>
-
-    <div class="bg-white p-6 rounded-2xl shadow-xs border border-slate-200/80">
-        <div class="flex items-center justify-between mb-3">
-            <p class="text-slate-500 text-xs font-bold uppercase tracking-wider">Doanh nghiệp</p>
-            <span class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                <i data-lucide="building-2" class="w-5 h-5"></i>
-            </span>
-        </div>
-        <h3 class="text-3xl font-black text-slate-900">@ViewBag.TotalCompanies</h3>
-        <p class="text-xs text-slate-400 mt-1">Doanh nghiệp trên sàn</p>
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+        <p class="text-slate-500 text-sm font-medium mb-1">Tổng Nhà tuyển dụng</p>
+        <h3 class="text-3xl font-black text-slate-800">892</h3>
     </div>
-
-    <div class="bg-white p-6 rounded-2xl shadow-xs border border-slate-200/80">
-        <div class="flex items-center justify-between mb-3">
-            <p class="text-slate-500 text-xs font-bold uppercase tracking-wider">Tin đang mở</p>
-            <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <i data-lucide="briefcase" class="w-5 h-5"></i>
-            </span>
-        </div>
-        <h3 class="text-3xl font-black text-slate-900">@ViewBag.ActiveJobs</h3>
-        <p class="text-xs text-slate-400 mt-1">Cơ hội việc làm đang tuyển</p>
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+        <p class="text-slate-500 text-sm font-medium mb-1">Việc làm đang Active</p>
+        <h3 class="text-3xl font-black text-slate-800">3,450</h3>
     </div>
-
-    <div class="bg-white p-6 rounded-2xl shadow-xs border border-rose-200 bg-rose-50/30">
-        <div class="flex items-center justify-between mb-3">
-            <p class="text-rose-700 text-xs font-bold uppercase tracking-wider">Doanh nghiệp chờ duyệt</p>
-            <span class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center">
-                <i data-lucide="shield-alert" class="w-5 h-5"></i>
-            </span>
-        </div>
-        <h3 class="text-3xl font-black text-rose-700">@ViewBag.PendingCompanies</h3>
-        <a href="/Admin/EmployerRequest" class="text-xs font-bold text-rose-600 hover:underline mt-1 inline-block">
-            Xem danh sách kiểm duyệt ➔
-        </a>
-    </div>
-</div>
-
-<!-- Two columns: Recent Companies & Recent Jobs -->
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-    <!-- Recent Companies -->
-    <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
-        <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
-                <i data-lucide="building" class="w-5 h-5 text-primary"></i>
-                <span>Doanh nghiệp mới đăng ký</span>
-            </h3>
-            <a href="/Admin/EmployerRequest" class="text-xs font-bold text-primary hover:underline">Xem tất cả</a>
-        </div>
-        <div class="space-y-3">
-            @foreach (var c in recentCompanies)
-            {
-                <div class="p-3 border border-slate-100 rounded-xl hover:bg-slate-50 transition flex items-center justify-between">
-                    <div>
-                        <h4 class="font-bold text-slate-800 text-sm">@c.CompanyName</h4>
-                        <p class="text-xs text-slate-400">MST: @c.TaxCode | @c.CreatedAt.ToString("dd/MM/yyyy")</p>
-                    </div>
-                    <div class="flex-shrink-0">
-                        @if (c.Status == "APPROVED")
-                        {
-                            <span class="whitespace-nowrap text-2xs font-bold px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">Đã duyệt</span>
-                        }
-                        else if (c.Status == "PENDING")
-                        {
-                            <span class="whitespace-nowrap text-2xs font-bold px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-200">Chờ duyệt</span>
-                        }
-                        else
-                        {
-                            <span class="whitespace-nowrap text-2xs font-bold px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-200">@c.Status</span>
-                        }
-                    </div>
-                </div>
-            }
-        </div>
-    </div>
-
-    <!-- Recent Jobs -->
-    <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs">
-        <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
-            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
-                <i data-lucide="briefcase" class="w-5 h-5 text-primary"></i>
-                <span>Tin tuyển dụng mới nhất</span>
-            </h3>
-            <a href="/Admin/JobApproval" class="text-xs font-bold text-primary hover:underline">Quản lý tin</a>
-        </div>
-        <div class="space-y-3">
-            @foreach (var j in recentJobs)
-            {
-                string compName = companiesDict.ContainsKey(j.CompanyId) ? companiesDict[j.CompanyId] : "Doanh nghiệp";
-
-                <div class="p-3 border border-slate-100 rounded-xl hover:bg-slate-50 transition flex items-center justify-between">
-                    <div>
-                        <h4 class="font-bold text-slate-800 text-sm line-clamp-1">@j.Title</h4>
-                        <p class="text-xs text-slate-400">@compName | Hạn: @j.Deadline.ToString("dd/MM/yyyy")</p>
-                    </div>
-                    <div>
-                        <span class="text-2xs font-bold px-2.5 py-1 rounded-md @(j.Status == "PUBLISHED" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-slate-100 text-slate-600")">
-                            @j.Status
-                        </span>
-                    </div>
-                </div>
-            }
-        </div>
+    <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100 bg-red-50 border-red-100">
+        <p class="text-red-600 text-sm font-bold mb-1">Công ty chờ duyệt</p>
+        <h3 class="text-3xl font-black text-red-700">5</h3>
     </div>
 </div>

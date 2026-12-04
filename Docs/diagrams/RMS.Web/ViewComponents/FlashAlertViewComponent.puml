@@ -1,6 +1,0 @@
-@startuml
-class FlashAlertViewComponent {
-    + Invoke() : IViewComponentResult
-}
-ViewComponent <|-- FlashAlertViewComponent
-@enduml
