@@ -65,7 +65,27 @@ namespace RMS.Web.Areas.Admin.Controllers
             _unitOfWork.Jobs.Update(job);
             _unitOfWork.Complete();
 
-            TempData["Success"] = $"Đã khóa tin tuyển dụng: {job.Title}";
+            TempData["Success"] = $"Đã đóng tin tuyển dụng: {job.Title}";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult BlockJob(int id)
+        {
+            var job = _unitOfWork.Jobs.GetById(id);
+            if (job == null || job.IsDeleted)
+            {
+                TempData["Error"] = "Tin tuyển dụng không tồn tại.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            job.Status = "BLOCKED";
+            job.UpdatedAt = DateTime.Now;
+            _unitOfWork.Jobs.Update(job);
+            _unitOfWork.Complete();
+
+            TempData["Success"] = $"Đã khóa vi phạm tin tuyển dụng: {job.Title}";
             return RedirectToAction(nameof(Index));
         }
 

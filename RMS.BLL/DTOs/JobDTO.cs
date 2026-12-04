@@ -56,6 +56,8 @@ namespace RMS.BLL.DTOs
         public string CompanyLogoUrl { get; set; }
         public string CompanyAddress { get; set; }
         public string CompanyWebsite { get; set; }
+        public string CompanySize { get; set; }
+        public string CompanyIndustry { get; set; }
 
         public string Title { get; set; }
         public int? LevelId { get; set; }

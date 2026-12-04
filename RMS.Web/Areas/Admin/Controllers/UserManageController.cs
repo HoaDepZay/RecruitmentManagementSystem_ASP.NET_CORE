@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RMS.Core.Entities;
@@ -54,9 +55,18 @@ namespace RMS.Web.Areas.Admin.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            if (user.Role == "ADMIN" && user.Email == User.Identity.Name)
+            var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var currentEmail = User.FindFirstValue(ClaimTypes.Email) ?? User.Identity?.Name;
+            if ((currentUserId != null && user.Id.ToString() == currentUserId) ||
+                (!string.IsNullOrEmpty(currentEmail) && string.Equals(user.Email, currentEmail, StringComparison.OrdinalIgnoreCase)))
             {
                 TempData["Error"] = "Không thể tự khóa tài khoản của chính mình.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (string.Equals(user.Role, "ADMIN", StringComparison.OrdinalIgnoreCase))
+            {
+                TempData["Error"] = "Không thể khóa tài khoản Quản trị viên hệ thống.";
                 return RedirectToAction(nameof(Index));
             }
 

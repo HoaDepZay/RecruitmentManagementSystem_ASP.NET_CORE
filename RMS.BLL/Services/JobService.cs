@@ -534,6 +534,8 @@ namespace RMS.BLL.Services
                 CompanyLogoUrl = company?.LogoUrl ?? "/images/default-company.png",
                 CompanyAddress = company?.Address,
                 CompanyWebsite = company?.Website,
+                CompanySize = company?.CompanySize,
+                CompanyIndustry = company?.Industry,
                 Title = job.Title,
                 LevelId = job.LevelId,
                 LevelName = job.LevelId.HasValue && levels.ContainsKey(job.LevelId.Value) ? levels[job.LevelId.Value] : "Mọi cấp bậc",
@@ -553,9 +555,11 @@ namespace RMS.BLL.Services
                 CreatedAt = job.CreatedAt,
                 UpdatedAt = job.UpdatedAt,
                 Categories = categories,
+                CategoryIds = catIds,
                 Locations = !string.IsNullOrWhiteSpace(job.WorkProvince)
                     ? new List<string> { string.IsNullOrWhiteSpace(job.WorkWard) ? job.WorkProvince : $"{job.WorkWard}, {job.WorkProvince}" }
                     : locations,
+                LocationIds = locIds,
                 TotalApplicants = totalApplicants,
                 IsSaved = isSaved,
                 HasApplied = hasApplied,

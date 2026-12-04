@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -11,7 +12,7 @@ using RMS.DAL;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddAuthentication(options =>
+var authBuilder = builder.Services.AddAuthentication(options =>
     {
         options.DefaultScheme = Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme;
         options.DefaultChallengeScheme = Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationDefaults.AuthenticationScheme;
@@ -20,6 +21,10 @@ builder.Services.AddAuthentication(options =>
     {
         options.LoginPath = "/Auth/Login";
         options.AccessDeniedPath = "/Auth/Login";
+    })
+    .AddCookie("ExternalCookie", options =>
+    {
+        options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
     })
     .AddJwtBearer(options =>
     {
@@ -33,6 +38,33 @@ builder.Services.AddAuthentication(options =>
             ClockSkew = TimeSpan.Zero
         };
     });
+
+var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
+var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
+if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret))
+{
+    authBuilder.AddGoogle(options =>
+    {
+        options.SignInScheme = "ExternalCookie";
+        options.ClientId = googleClientId;
+        options.ClientSecret = googleClientSecret;
+        options.CallbackPath = "/signin-google";
+        options.Scope.Add("profile");
+        options.Scope.Add("email");
+        options.ClaimActions.MapJsonKey("picture", "picture");
+        options.CorrelationCookie.SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Lax;
+        options.CorrelationCookie.SecurePolicy = Microsoft.AspNetCore.Http.CookieSecurePolicy.SameAsRequest;
+        options.Events.OnRemoteFailure = context =>
+        {
+            Console.WriteLine($"[Google OAuth OnRemoteFailure] {context.Failure}");
+            context.HandleResponse();
+            var detail = context.Failure?.Message ?? "Không xác định";
+            var errorMsg = Uri.EscapeDataString($"Đăng nhập Google thất bại: {detail}");
+            context.Response.Redirect($"/Auth/Login?remoteError={errorMsg}");
+            return Task.CompletedTask;
+        };
+    });
+}
 builder.Services.AddControllersWithViews();
 builder.Services.AddSignalR();
 

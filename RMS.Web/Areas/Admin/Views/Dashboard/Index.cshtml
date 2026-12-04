@@ -75,18 +75,18 @@
                         <h4 class="font-bold text-slate-800 text-sm">@c.CompanyName</h4>
                         <p class="text-xs text-slate-400">MST: @c.TaxCode | @c.CreatedAt.ToString("dd/MM/yyyy")</p>
                     </div>
-                    <div>
+                    <div class="flex-shrink-0">
                         @if (c.Status == "APPROVED")
                         {
-                            <span class="text-2xs font-bold px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">Đã duyệt</span>
+                            <span class="whitespace-nowrap text-2xs font-bold px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">Đã duyệt</span>
                         }
                         else if (c.Status == "PENDING")
                         {
-                            <span class="text-2xs font-bold px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-200">Chờ duyệt</span>
+                            <span class="whitespace-nowrap text-2xs font-bold px-2.5 py-1 rounded-md bg-amber-50 text-amber-700 border border-amber-200">Chờ duyệt</span>
                         }
                         else
                         {
-                            <span class="text-2xs font-bold px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-200">@c.Status</span>
+                            <span class="whitespace-nowrap text-2xs font-bold px-2.5 py-1 rounded-md bg-rose-50 text-rose-700 border border-rose-200">@c.Status</span>
                         }
                     </div>
                 </div>

@@ -47,11 +47,16 @@
         }
     }
 }">
-    <!-- Company Cover & Header Card -->
-    <div class="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 sm:p-8 mb-8">
+    <!-- Company Cover & Header Card (With Index Emerald Dark Banner) -->
+    <div class="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden mb-8">
+        <div class="h-32 sm:h-40 bg-gradient-to-br from-[#063320] via-[#0b5835] to-[#084429] relative overflow-hidden">
+            <div class="absolute -right-12 -top-12 w-64 h-64 rounded-full bg-[#00b14f]/20 blur-3xl pointer-events-none"></div>
+            <div class="absolute left-10 bottom-0 w-48 h-48 rounded-full bg-emerald-400/10 blur-2xl pointer-events-none"></div>
+        </div>
+        <div class="p-6 sm:p-8 -mt-12 relative z-10">
         <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pb-6 border-b border-slate-100">
             <div class="flex items-center gap-5">
-                <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border border-slate-100 bg-slate-50 p-2.5 flex items-center justify-center flex-shrink-0 shadow-2xs">
+                <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 border-white bg-white p-2.5 flex items-center justify-center flex-shrink-0 shadow-md">
                     @if (!string.IsNullOrEmpty(Model.LogoUrl))
                     {
                         <img src="@RMS.Web.Helpers.MediaUrlHelper.Resolve(Model.LogoUrl)" alt="@Model.CompanyName" class="max-h-full max-w-full object-contain" />
@@ -84,7 +89,7 @@
             <div class="flex items-center gap-3 w-full md:w-auto justify-end">
                 <button type="button" x-on:click="toggleFollow" 
                         class="px-5 py-2.5 rounded-xl font-bold text-sm transition-all duration-200 flex items-center gap-2 border shadow-2xs"
-                        :class="isFollowing ? 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200' : 'bg-primary border-primary text-white hover:bg-blue-700'">
+                        :class="isFollowing ? 'bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200' : 'bg-[#00b14f] border-[#00b14f] text-white hover:bg-[#009643]'">
                     <i data-lucide="heart" class="w-4 h-4" :class="isFollowing ? 'fill-rose-500 text-rose-500' : ''"></i>
                     <span x-text="isFollowing ? 'Đang theo dõi (' + followerCount + ')' : 'Theo dõi (' + followerCount + ')'"></span>
                 </button>
@@ -127,6 +132,7 @@
                     <span>Đã chứng thực</span>
                 </div>
             </div>
+        </div>
         </div>
     </div>
 
@@ -199,7 +205,7 @@
                                         <span class="text-slate-400">Hạn: @job.Deadline.ToString("dd/MM/yyyy")</span>
                                     </div>
                                 </div>
-                                <a href="/Job/Detail/@job.Id" class="inline-flex items-center gap-1.5 bg-primary text-white text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-blue-700 transition flex-shrink-0 shadow-xs">
+                                <a href="/Job/Detail/@job.Id" class="inline-flex items-center gap-1.5 bg-[#00b14f] text-white text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-[#009643] transition flex-shrink-0 shadow-xs">
                                     <span>Xem chi tiết</span>
                                     <i data-lucide="chevron-right" class="w-4 h-4"></i>
                                 </a>
@@ -394,9 +400,9 @@
             }
 
             <!-- Follow Notification Card -->
-            <div class="bg-gradient-to-br from-blue-50 to-indigo-50/70 border border-blue-100 rounded-3xl p-6">
+            <div class="bg-gradient-to-br from-emerald-50 to-teal-50/70 border border-emerald-200 rounded-3xl p-6">
                 <div class="flex items-center gap-3 mb-2">
-                    <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center flex-shrink-0 shadow-xs">
+                    <div class="w-10 h-10 rounded-xl bg-[#00b14f] text-white flex items-center justify-center flex-shrink-0 shadow-xs">
                         <i data-lucide="bell" class="w-5 h-5"></i>
                     </div>
                     <h4 class="font-bold text-slate-900 text-sm">Nhận thông báo việc làm</h4>
@@ -406,7 +412,7 @@
                 </p>
                 <button type="button" x-on:click="toggleFollow" 
                         class="w-full py-2.5 rounded-xl font-bold text-xs transition text-center shadow-2xs"
-                        :class="isFollowing ? 'bg-white border border-slate-300 text-slate-700' : 'bg-primary text-white hover:bg-blue-700'">
+                        :class="isFollowing ? 'bg-white border border-slate-300 text-slate-700' : 'bg-[#00b14f] text-white hover:bg-[#009643]'">
                     <span x-text="isFollowing ? '✓ Đang theo dõi' : '+ Theo dõi doanh nghiệp'"></span>
                 </button>
             </div>

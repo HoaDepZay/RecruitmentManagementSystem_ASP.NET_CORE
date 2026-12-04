@@ -157,7 +157,7 @@
                                     </div>
                                 </td>
                                 <td class="py-4 px-6">
-                                    <a href="@item.CvUrl" target="_blank" @@click="openDetail(@item.Id)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-600 transition">
+                                    <a href="@(RMS.Web.Helpers.MediaUrlHelper.Resolve(item.CvUrl) ?? "#")" target="_blank" @@click="openDetail(@item.Id)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-600 transition">
                                         <i data-lucide="file-text" class="w-3.5 h-3.5 text-blue-500"></i>
                                         <span class="truncate max-w-[150px]">@item.CvName</span>
                                     </a>
@@ -279,7 +279,7 @@
                                 Searchable = false
                             };
                         }
-                        <partial name="_Dropdown" model="interviewTypeDropdown" />
+                        <vc:dropdown model="interviewTypeDropdown" />
                     </div>
                 </div>
 
@@ -348,7 +348,7 @@
                             Searchable = false
                         };
                     }
-                    <partial name="_Dropdown" model="rejectDropdown" />
+                    <vc:dropdown model="rejectDropdown" />
                 </div>
 
                 <div class="flex items-center gap-2 pt-1">

@@ -140,7 +140,7 @@
                                 }
                             </td>
                             <td class="p-4 text-right">
-                                @if (u.Role != "ADMIN" || u.Email != User.Identity.Name)
+                                @if (!string.Equals(u.Role, "ADMIN", StringComparison.OrdinalIgnoreCase))
                                 {
                                     <form asp-action="ToggleBlock" asp-controller="UserManage" asp-area="Admin" asp-route-id="@u.Id" method="POST" class="inline" onsubmit="return confirm('Bạn có chắc chắn muốn thay đổi trạng thái khóa/mở tài khoản này?');">
                                         @Html.AntiForgeryToken()

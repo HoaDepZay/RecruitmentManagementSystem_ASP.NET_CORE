@@ -1,45 +1,63 @@
 @model RMS.Web.ViewComponents.CompanyCardModel
+@{
+    var resolvedLogo = RMS.Web.Helpers.MediaUrlHelper.Resolve(Model.LogoUrl);
+}
 
-<div class="bg-white rounded-2xl border border-slate-200/90 hover:border-blue-400 hover:shadow-md transition-all duration-200 p-6 flex flex-col justify-between group">
+<article class="bg-white rounded-2xl border border-slate-200/90 hover:border-amber-400 hover:shadow-lg transition-all duration-200 p-5 flex flex-col justify-between group h-full relative overflow-hidden">
+    <div class="absolute top-0 right-0">
+        <span class="inline-flex items-center gap-1 bg-gradient-to-r from-amber-500 to-orange-500 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-bl-xl shadow-2xs uppercase tracking-wider">
+            <i data-lucide="award" class="w-3 h-3"></i>
+            <span>TOP</span>
+        </span>
+    </div>
+
     <div>
-        <div class="flex items-start justify-between gap-4 mb-4">
-            <div class="w-16 h-16 rounded-2xl border border-slate-100 bg-slate-50 p-2 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform duration-200">
-                @if (!string.IsNullOrEmpty(Model.LogoUrl))
+        <div class="flex items-start gap-3.5 mb-3.5 pr-12">
+            <a href="/Company/Detail/@Model.Id" class="w-16 h-16 rounded-2xl border border-slate-100 bg-white p-2 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform duration-200 shadow-2xs overflow-hidden">
+                @if (!string.IsNullOrEmpty(resolvedLogo))
                 {
-                    <img src="@Model.LogoUrl" alt="@Model.CompanyName" class="max-h-full max-w-full object-contain" />
+                    <img src="@resolvedLogo" alt="@Model.CompanyName" class="max-h-full max-w-full object-contain" loading="lazy" />
                 }
                 else
                 {
-                    <i data-lucide="building-2" class="w-8 h-8 text-slate-400"></i>
+                    <i data-lucide="building-2" class="w-7 h-7 text-slate-400"></i>
+                }
+            </a>
+            <div class="min-w-0 flex-1 pt-0.5">
+                <a href="/Company/Detail/@Model.Id" title="@Model.CompanyName" class="text-[14.5px] font-bold text-slate-900 group-hover:text-amber-700 transition line-clamp-2 leading-snug block">
+                    @Model.CompanyName
+                </a>
+                @if (!string.IsNullOrEmpty(Model.Industry))
+                {
+                    <span class="inline-block text-[11px] font-semibold text-slate-500 mt-1 line-clamp-1">
+                        @Model.Industry
+                    </span>
                 }
             </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 text-xs text-slate-500 mt-2">
+            <p class="flex items-center gap-1.5 min-w-0">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400 flex-shrink-0"></i>
+                <span class="truncate">@Model.Address</span>
+            </p>
             @if (Model.TotalReviews > 0)
             {
-                <div class="flex items-center gap-1 bg-amber-50 text-amber-700 px-2.5 py-1 rounded-xl text-xs font-bold border border-amber-200/60">
-                    <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400 text-amber-400"></i>
+                <div class="flex items-center gap-1 bg-amber-50 text-amber-700 px-2 py-0.5 rounded-lg text-[11px] font-bold border border-amber-200/70 flex-shrink-0">
+                    <i data-lucide="star" class="w-3 h-3 fill-amber-400 text-amber-400"></i>
                     <span>@Model.AverageRating.ToString("0.0")</span>
-                    <span class="text-slate-400 text-2xs">(@Model.TotalReviews)</span>
                 </div>
             }
         </div>
-
-        <a href="/Company/Detail/@Model.Id" class="text-base font-bold text-slate-900 group-hover:text-primary transition line-clamp-1">
-            @Model.CompanyName
-        </a>
-
-        <p class="text-xs text-slate-500 mt-2 flex items-center gap-1.5">
-            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400 flex-shrink-0"></i>
-            <span class="line-clamp-1">@Model.Address</span>
-        </p>
     </div>
 
-    <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-        <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200/50">
-            @Model.ActiveJobsCount việc làm
+    <div class="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between">
+        <span class="text-xs font-bold text-[#009643] bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-200/60">
+            @Model.ActiveJobsCount việc làm đang tuyển
         </span>
-        <a href="/Company/Detail/@Model.Id" class="text-xs font-bold text-primary group-hover:translate-x-1 transition-transform flex items-center gap-1">
-            <span>Chi tiết</span>
+        <a href="/Company/Detail/@Model.Id" class="text-xs font-bold text-slate-600 group-hover:text-[#00b14f] transition flex items-center gap-0.5">
+            <span>Khám phá</span>
             <i data-lucide="chevron-right" class="w-4 h-4"></i>
         </a>
     </div>
-</div>
+</article>

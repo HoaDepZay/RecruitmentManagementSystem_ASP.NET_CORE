@@ -8,9 +8,12 @@ namespace RMS.Web.ViewComponents
         public string CompanyName { get; set; }
         public string LogoUrl { get; set; }
         public string Address { get; set; }
+        public string Industry { get; set; }
+        public string CompanySize { get; set; }
         public int ActiveJobsCount { get; set; }
         public double AverageRating { get; set; }
         public int TotalReviews { get; set; }
+        public bool IsVerified { get; set; } = true;
     }
 
     public class CompanyCardViewComponent : ViewComponent

@@ -227,7 +227,7 @@
                             <p class="font-semibold text-slate-700">Tài liệu pháp lý</p>
                             @if (!string.IsNullOrEmpty(Model.BusinessLicenseUrl))
                             {
-                                <a href="@Model.BusinessLicenseUrl" target="_blank" class="text-primary hover:underline truncate block mt-0.5 font-medium">Xem giấy phép hiện tại</a>
+                                <a href="@(RMS.Web.Helpers.MediaUrlHelper.Resolve(Model.BusinessLicenseUrl) ?? Model.BusinessLicenseUrl)" target="_blank" class="text-primary hover:underline truncate block mt-0.5 font-medium">Xem giấy phép hiện tại</a>
                             }
                             else
                             {

@@ -37,6 +37,7 @@ namespace RMS.Web.Areas.Admin.Controllers
             var pendingCount = allCompanies.Count(c => string.Equals(c.Status, "PENDING", StringComparison.OrdinalIgnoreCase));
             var approvedCount = allCompanies.Count(c => string.Equals(c.Status, "APPROVED", StringComparison.OrdinalIgnoreCase));
             var rejectedCount = allCompanies.Count(c => string.Equals(c.Status, "REJECTED", StringComparison.OrdinalIgnoreCase));
+            var blockedCount = allCompanies.Count(c => string.Equals(c.Status, "BLOCKED", StringComparison.OrdinalIgnoreCase));
             var allCount = allCompanies.Count;
 
             var filtered = allCompanies.AsEnumerable();
@@ -98,8 +99,9 @@ namespace RMS.Web.Areas.Admin.Controllers
                 PendingCount = pendingCount,
                 ApprovedCount = approvedCount,
                 RejectedCount = rejectedCount,
+                BlockedCount = blockedCount,
                 AllCount = allCount,
-                CurrentStatus = status,
+                CurrentStatus = status?.ToUpper() ?? "PENDING",
                 SearchQuery = q
             };
 
@@ -227,6 +229,46 @@ namespace RMS.Web.Areas.Admin.Controllers
             }
 
             return RedirectToAction("Index", new { status = "REJECTED" });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult BlockCompany(int id)
+        {
+            var company = _unitOfWork.Companies.GetById(id);
+            if (company == null || company.IsDeleted)
+            {
+                TempData["Error"] = "Không tìm thấy doanh nghiệp.";
+                return RedirectToAction("Index");
+            }
+
+            company.Status = "BLOCKED";
+            company.UpdatedAt = DateTime.Now;
+            _unitOfWork.Companies.Update(company);
+            _unitOfWork.Complete();
+
+            TempData["Success"] = $"Đã khóa hoạt động doanh nghiệp '{company.CompanyName}'.";
+            return RedirectToAction("Index", new { status = "BLOCKED" });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult UnblockCompany(int id)
+        {
+            var company = _unitOfWork.Companies.GetById(id);
+            if (company == null || company.IsDeleted)
+            {
+                TempData["Error"] = "Không tìm thấy doanh nghiệp.";
+                return RedirectToAction("Index");
+            }
+
+            company.Status = "APPROVED";
+            company.UpdatedAt = DateTime.Now;
+            _unitOfWork.Companies.Update(company);
+            _unitOfWork.Complete();
+
+            TempData["Success"] = $"Đã mở khóa doanh nghiệp '{company.CompanyName}'.";
+            return RedirectToAction("Index", new { status = "APPROVED" });
         }
 
         [HttpGet]
