@@ -46,5 +46,10 @@ namespace RMS.Web.Hubs
                 });
             }
         }
+
+        public async Task BroadcastNotification(string message)
+        {
+            await Clients.All.SendAsync("ReceiveBroadcast", message);
+        }
     }
 }

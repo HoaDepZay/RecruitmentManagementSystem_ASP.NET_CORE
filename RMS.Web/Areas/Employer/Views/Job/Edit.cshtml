@@ -1,197 +1,37 @@
 @model RMS.BLL.DTOs.UpdateJobDto
 @using RMS.Core.Entities
+@using RMS.Web.ViewComponents
 @{
     Layout = "_EmployerLayout";
     ViewData["Title"] = "Chỉnh Sửa Tin Tuyển Dụng";
-    var categories = ViewBag.Categories as List<Category> ?? new List<Category>();
-    var locations = ViewBag.Locations as List<Location> ?? new List<Location>();
-    var levels = ViewBag.Levels as List<Level> ?? new List<Level>();
+
+    var formModel = new EmployerJobFormModel
+    {
+        IsEdit = true,
+        Id = Model.Id,
+        Title = Model.Title,
+        LevelId = Model.LevelId,
+        JobType = Model.JobType ?? "FULL_TIME",
+        Quantity = Model.Quantity,
+        Deadline = Model.Deadline,
+        SalaryMin = Model.SalaryMin,
+        SalaryMax = Model.SalaryMax,
+        IsSalaryAgreement = Model.IsSalaryAgreement,
+        JobDescription = Model.JobDescription,
+        Benefits = Model.Benefits,
+        EducationLevel = Model.EducationLevel,
+        ExperienceRequired = Model.ExperienceRequired,
+        WorkProvince = Model.WorkProvince,
+        WorkWard = Model.WorkWard,
+        CustomCategoryName = Model.CustomCategoryName,
+        CategoryIds = Model.CategoryIds ?? new List<int>(),
+        Categories = ViewBag.Categories as List<Category> ?? new List<Category>(),
+        Levels = ViewBag.Levels as List<Level> ?? new List<Level>()
+    };
 }
 
-<div class="max-w-4xl mx-auto space-y-6">
-    <div class="flex items-center justify-between bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
-        <div>
-            <h2 class="text-2xl font-black text-slate-800 tracking-tight">Chỉnh Sửa Tin Tuyển Dụng</h2>
-            <p class="text-xs text-slate-500 mt-1">Cập nhật thông tin chi tiết vị trí tuyển dụng</p>
-        </div>
-        <a href="/Employer/Job" class="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-800 transition">
-            <i data-lucide="arrow-left" class="w-4 h-4"></i>
-            <span>Quay lại danh sách</span>
-        </a>
-    </div>
+<vc:employer-job-form model="formModel" />
 
-    @if (!ViewData.ModelState.IsValid)
-    {
-        <div class="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-sm">
-            <p class="font-bold mb-1">Vui lòng kiểm tra lại thông tin:</p>
-            <div asp-validation-summary="All" class="text-xs space-y-1 text-rose-700"></div>
-        </div>
-    }
-
-    <div x-data="{ isAgreement: @(Model.IsSalaryAgreement ? "true" : "false") }">
-        <form action="/Employer/Job/Edit" method="post" class="bg-white p-8 rounded-2xl border border-slate-200/80 shadow-sm space-y-6">
-            @Html.AntiForgeryToken()
-            <input type="hidden" name="Id" value="@Model.Id" />
-
-        <!-- 1. Thông tin chung -->
-        <div>
-            <h3 class="text-sm font-bold text-blue-600 uppercase tracking-wider mb-4 border-b pb-2">1. Thông tin cơ bản vị trí</h3>
-            
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Tiêu đề vị trí tuyển dụng <span class="text-rose-500">*</span></label>
-                    <input type="text" name="Title" value="@Model.Title" required
-                           class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 outline-none transition" />
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                        @{
-                            var levelItems = new List<DropdownItemViewModel> { new DropdownItemViewModel { Value = "", Text = "-- Mọi cấp bậc --" } };
-                            levelItems.AddRange(levels.Select(lvl => new DropdownItemViewModel { Value = lvl.Id.ToString(), Text = lvl.Name }));
-                            var levelDropdown = new DropdownViewModel
-                            {
-                                Name = "LevelId",
-                                Label = "Cấp bậc",
-                                SelectedValue = Model.LevelId?.ToString() ?? "",
-                                Placeholder = "-- Chọn cấp bậc --",
-                                Items = levelItems
-                            };
-                        }
-                        <partial name="_Dropdown" model="levelDropdown" />
-                    </div>
-
-                    <div>
-                        @{
-                            var jobTypeItems = new List<DropdownItemViewModel>
-                            {
-                                new DropdownItemViewModel { Value = "FULL_TIME", Text = "Toàn thời gian (Full-time)", Icon = "briefcase" },
-                                new DropdownItemViewModel { Value = "PART_TIME", Text = "Bán thời gian (Part-time)", Icon = "clock" },
-                                new DropdownItemViewModel { Value = "REMOTE", Text = "Làm việc từ xa (Remote)", Icon = "globe" }
-                            };
-                            var jobTypeDropdown = new DropdownViewModel
-                            {
-                                Name = "JobType",
-                                Label = "Hình thức làm việc",
-                                Required = true,
-                                SelectedValue = Model.JobType ?? "FULL_TIME",
-                                Placeholder = "-- Chọn hình thức --",
-                                Items = jobTypeItems
-                            };
-                        }
-                        <partial name="_Dropdown" model="jobTypeDropdown" />
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Số lượng tuyển</label>
-                        <input type="number" name="Quantity" min="1" value="@Model.Quantity" required
-                               class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 outline-none transition shadow-2xs hover:border-blue-400" />
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        @{
-                            var deadlinePicker = new DatePickerViewModel
-                            {
-                                Name = "Deadline",
-                                Label = "Hạn chót nộp hồ sơ",
-                                Required = true,
-                                Value = Model.Deadline.ToString("yyyy-MM-dd")
-                            };
-                        }
-                        <partial name="_DatePicker" model="deadlinePicker" />
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Chế độ tiền lương</label>
-                        <div class="flex items-center gap-2 mt-3">
-                            <input type="checkbox" id="salaryAgreement" name="IsSalaryAgreement" value="true" x-model="isAgreement" class="w-4 h-4 text-blue-600 rounded" />
-                            <label for="salaryAgreement" class="text-sm font-semibold text-slate-700 cursor-pointer">Lương thỏa thuận</label>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Salary range inputs -->
-                <div x-show="!isAgreement" x-transition class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Mức lương tối thiểu (VNĐ)</label>
-                        <input type="number" step="1000000" name="SalaryMin" value="@Model.SalaryMin" placeholder="VD: 15000000"
-                               class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 outline-none transition" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Mức lương tối đa (VNĐ)</label>
-                        <input type="number" step="1000000" name="SalaryMax" value="@Model.SalaryMax" placeholder="VD: 30000000"
-                               class="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 outline-none transition" />
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- 2. Ngành nghề & Địa điểm -->
-        <div>
-            <h3 class="text-sm font-bold text-blue-600 uppercase tracking-wider mb-4 border-b pb-2">2. Phân loại Ngành nghề & Nơi làm việc</h3>
-            
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <!-- Categories -->
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Ngành nghề tuyển dụng</label>
-                    <div class="space-y-2 max-h-48 overflow-y-auto p-3 border border-slate-200 rounded-xl bg-slate-50/50">
-                        @foreach (var cat in categories)
-                        {
-                            var isChecked = Model.CategoryIds != null && Model.CategoryIds.Contains(cat.Id);
-                            <label class="flex items-center gap-2.5 text-sm text-slate-700 hover:text-blue-600 cursor-pointer">
-                                <input type="checkbox" name="CategoryIds" value="@cat.Id" checked="@isChecked" class="w-4 h-4 text-blue-600 rounded" />
-                                <span>@cat.Name</span>
-                            </label>
-                        }
-                    </div>
-                </div>
-
-                <!-- Locations -->
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Địa điểm làm việc</label>
-                    <div class="space-y-2 max-h-48 overflow-y-auto p-3 border border-slate-200 rounded-xl bg-slate-50/50">
-                        @foreach (var loc in locations)
-                        {
-                            var isChecked = Model.LocationIds != null && Model.LocationIds.Contains(loc.Id);
-                            <label class="flex items-center gap-2.5 text-sm text-slate-700 hover:text-blue-600 cursor-pointer">
-                                <input type="checkbox" name="LocationIds" value="@loc.Id" checked="@isChecked" class="w-4 h-4 text-blue-600 rounded" />
-                                <span>@loc.Name</span>
-                            </label>
-                        }
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- 3. Mô tả & Quyền lợi -->
-        <div>
-            <h3 class="text-sm font-bold text-blue-600 uppercase tracking-wider mb-4 border-b pb-2">3. Nội dung chi tiết tuyển dụng</h3>
-            
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Mô tả công việc & Yêu cầu ứng viên <span class="text-rose-500">*</span></label>
-                    <textarea name="JobDescription" rows="8" required
-                              class="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 outline-none transition">@Model.JobDescription</textarea>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Chế độ đãi ngộ & Quyền lợi <span class="text-rose-500">*</span></label>
-                    <textarea name="Benefits" rows="6" required
-                              class="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 outline-none transition">@Model.Benefits</textarea>
-                </div>
-            </div>
-        </div>
-
-        <!-- Form Actions -->
-        <div class="flex items-center justify-end gap-3 pt-6 border-t border-slate-100">
-            <a href="/Employer/Job" class="px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Hủy bỏ</a>
-            <button type="submit" class="inline-flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-xs hover:shadow transition">
-                <i data-lucide="save" class="w-4 h-4"></i>
-                <span>Lưu thay đổi</span>
-            </button>
-        </div>
-        </form>
-    </div>
-</div>
+@section Scripts {
+    <script src="~/js/employer-job-form.js" asp-append-version="true"></script>
+}

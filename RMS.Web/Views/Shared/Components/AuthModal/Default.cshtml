@@ -5,7 +5,7 @@
             <i data-lucide="x" class="w-5 h-5"></i>
         </button>
         <div class="mb-6">
-            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-primary flex items-center justify-center mb-3">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-[#00b14f] flex items-center justify-center mb-3">
                 <i data-lucide="log-in" class="w-6 h-6"></i>
             </div>
             <h2 class="text-2xl font-black text-slate-800 tracking-tight">Chào mừng trở lại!</h2>
@@ -30,11 +30,17 @@
                     <input type="password" name="password" required placeholder="••••••••" class="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-primary/40 focus:border-primary focus:outline-none text-sm text-slate-800 transition" />
                 </div>
             </div>
-            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-primary text-white font-bold py-2.5 rounded-xl hover:bg-blue-700 transition shadow-xs">
+            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-[#00b14f] text-white font-bold py-2.5 rounded-xl hover:bg-[#009643] transition shadow-xs">
                 <i data-lucide="log-in" class="w-4 h-4"></i>
                 <span>Đăng Nhập</span>
             </button>
         </form>
+        <div class="mt-4">
+            <vc:google-auth-button model="@(new RMS.Web.ViewComponents.GoogleAuthButtonModel {
+                Label = "Tiếp tục với Google",
+                Compact = true
+            })" />
+        </div>
         <p class="text-center text-xs text-slate-500 mt-5 border-t border-slate-100 pt-4">Chưa có tài khoản? <button type="button" x-on:click="showLogin = false; showRegister = true" class="text-primary font-bold hover:underline">Đăng ký ngay</button></p>
     </div>
 </div>
@@ -46,7 +52,7 @@
             <i data-lucide="x" class="w-5 h-5"></i>
         </button>
         <div class="mb-4">
-            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-primary flex items-center justify-center mb-3">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-[#00b14f] flex items-center justify-center mb-3">
                 <i data-lucide="user-plus" class="w-6 h-6"></i>
             </div>
             <h2 class="text-2xl font-black text-slate-800 tracking-tight">Tạo tài khoản mới</h2>
@@ -82,7 +88,7 @@
                     <input type="password" name="password" required placeholder="••••••••" class="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-primary/40 focus:border-primary focus:outline-none text-sm text-slate-800 transition" />
                 </div>
             </div>
-            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-primary text-white font-bold py-2.5 rounded-xl hover:bg-blue-700 transition shadow-xs">
+            <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-[#00b14f] text-white font-bold py-2.5 rounded-xl hover:bg-[#009643] transition shadow-xs">
                 <i data-lucide="user-plus" class="w-4 h-4"></i>
                 <span x-text="regRole === 'Candidate' ? 'Đăng ký Tìm Việc' : 'Đăng ký Tuyển Dụng'"></span>
             </button>

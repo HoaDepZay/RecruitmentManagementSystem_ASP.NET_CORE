@@ -51,6 +51,18 @@ namespace RMS.Core.Entities
         [MaxLength(50)]
         public string JobType { get; set; } // 'FULL_TIME', 'PART_TIME', 'REMOTE'
 
+        [MaxLength(100)]
+        public string EducationLevel { get; set; }
+
+        [MaxLength(100)]
+        public string ExperienceRequired { get; set; }
+
+        [MaxLength(150)]
+        public string WorkProvince { get; set; }
+
+        [MaxLength(150)]
+        public string WorkWard { get; set; }
+
         public DateTime Deadline { get; set; }
 
         [MaxLength(20)]

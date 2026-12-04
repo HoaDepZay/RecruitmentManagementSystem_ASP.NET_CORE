@@ -9,10 +9,12 @@ namespace RMS.BLL.Services
         // Phía Ứng viên (Candidate)
         Task<ServiceResultDto> ApplyJobAsync(ApplyJobDto dto, int candidateUserId);
         Task<List<CandidateApplicationHistoryDto>> GetCandidateApplicationsAsync(int candidateUserId);
+        Task<CandidateInterviewInvitationDto> GetCandidateInterviewInvitationAsync(int applicationId, int candidateUserId);
         Task<ServiceResultDto> ToggleSaveJobAsync(int jobId, int candidateUserId);
 
         // Phía Nhà tuyển dụng (Employer ATS)
         Task<List<JobApplicationItemDto>> GetJobApplicationsAsync(int jobId, int companyId, string statusFilter = null);
+        Task<List<InterviewCalendarEventDto>> GetEmployerInterviewCalendarAsync(int companyId);
         Task<JobApplicationItemDto> GetApplicationDetailAsync(int applicationId, int companyId, int userId);
         Task<ServiceResultDto> UpdateApplicationStatusAsync(UpdateApplicationStatusDto dto, int companyId, int userId);
     }
