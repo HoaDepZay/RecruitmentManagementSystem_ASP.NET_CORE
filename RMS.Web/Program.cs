@@ -85,6 +85,8 @@ builder.Services.AddScoped<IFollowCompanyService, FollowCompanyService>();
 builder.Services.AddScoped<ICareerExpectationService, CareerExpectationService>();
 builder.Services.AddScoped<JobExpireScheduler>();
 builder.Services.AddHostedService<RMS.Web.Services.JobExpireHostedService>();
+builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<AppDbContext>(provider => new AppDbContext(builder.Configuration.GetConnectionString("DefaultConnection")));
 

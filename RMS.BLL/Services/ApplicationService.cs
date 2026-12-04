@@ -12,11 +12,13 @@ namespace RMS.BLL.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IEmailService _emailService;
+        private readonly INotificationService _notificationService;
 
-        public ApplicationService(IUnitOfWork unitOfWork, IEmailService emailService)
+        public ApplicationService(IUnitOfWork unitOfWork, IEmailService emailService, INotificationService notificationService = null)
         {
             _unitOfWork = unitOfWork;
             _emailService = emailService;
+            _notificationService = notificationService;
         }
 
         public async Task<ServiceResultDto> ApplyJobAsync(ApplyJobDto dto, int candidateUserId)
@@ -109,6 +111,16 @@ namespace RMS.BLL.Services
             };
             _unitOfWork.ApplicationHistories.Add(history);
             _unitOfWork.Complete();
+
+            // UC-E15: Gửi thông báo realtime (SignalR) + lưu bảng Notifications cho toàn bộ nhân sự công ty
+            if (_notificationService != null)
+            {
+                await _notificationService.CreateCompanyNotificationAsync(
+                    job.CompanyId,
+                    "Hồ sơ ứng tuyển mới",
+                    $"Ứng viên {candidate.FullName} vừa nộp hồ sơ vào vị trí \"{job.Title}\".",
+                    $"/Employer/Job/Candidates/{job.Id}");
+            }
 
             // Send confirmation email to candidate
             try

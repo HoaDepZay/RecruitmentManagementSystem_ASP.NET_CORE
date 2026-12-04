@@ -35,9 +35,19 @@ namespace RMS.Web.Areas.Employer.Controllers
                 return View(new System.Collections.Generic.List<EmployerJobItemDto>());
             }
 
-            var jobs = await _jobService.GetEmployerJobsAsync(companyId, status);
+            var allJobs = await _jobService.GetEmployerJobsAsync(companyId, null);
+            var jobs = string.IsNullOrEmpty(status)
+                ? allJobs
+                : allJobs.Where(j => j.Status.Equals(status, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            var company = _unitOfWork.Companies.GetById(companyId);
+            ViewBag.CompanyStatus = company?.Status ?? "PENDING";
             ViewBag.CurrentRole = currentRole;
             ViewBag.CurrentStatus = status;
+            ViewBag.TotalCount = allJobs.Count;
+            ViewBag.PublishedCount = allJobs.Count(j => j.Status == "PUBLISHED");
+            ViewBag.ClosedCount = allJobs.Count(j => j.Status == "CLOSED");
+            ViewBag.ExpiredCount = allJobs.Count(j => j.Status == "EXPIRED");
 
             return View(jobs);
         }
@@ -45,10 +55,23 @@ namespace RMS.Web.Areas.Employer.Controllers
         [HttpGet]
         public IActionResult Create()
         {
-            var (_, companyId, _) = GetUserCompanyContext();
+            var (_, companyId, currentRole) = GetUserCompanyContext();
             if (companyId == 0)
             {
                 TempData["Error"] = "Tài khoản của bạn chưa được liên kết với bất kỳ công ty nào.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (currentRole != "ADMIN" && currentRole != "HR_MANAGER")
+            {
+                TempData["Error"] = "Chỉ Quản trị viên (ADMIN) hoặc Trưởng nhóm HR (HR_MANAGER) mới có quyền đăng tin tuyển dụng.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var company = _unitOfWork.Companies.GetById(companyId);
+            if (company == null || company.IsDeleted || company.Status != "APPROVED")
+            {
+                TempData["Error"] = "Công ty của bạn chưa được Admin phê duyệt (APPROVED), chưa thể đăng tin tuyển dụng.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -88,10 +111,16 @@ namespace RMS.Web.Areas.Employer.Controllers
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
-            var (_, companyId, _) = GetUserCompanyContext();
+            var (_, companyId, currentRole) = GetUserCompanyContext();
             if (companyId == 0)
             {
                 TempData["Error"] = "Tài khoản của bạn chưa được liên kết với bất kỳ công ty nào.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            if (currentRole != "ADMIN" && currentRole != "HR_MANAGER")
+            {
+                TempData["Error"] = "Chỉ Quản trị viên (ADMIN) hoặc Trưởng nhóm HR (HR_MANAGER) mới có quyền chỉnh sửa tin tuyển dụng.";
                 return RedirectToAction(nameof(Index));
             }
 
@@ -234,22 +263,11 @@ namespace RMS.Web.Areas.Employer.Controllers
             var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             if (!int.TryParse(userIdStr, out int userId)) return (0, 0, string.Empty);
 
-            int companyId = 0;
-            var companyIdClaim = User.FindFirst("CompanyId")?.Value;
-            if (!int.TryParse(companyIdClaim, out companyId) || companyId == 0)
-            {
-                var membership = _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.UserId == userId);
-                if (membership != null) companyId = membership.CompanyId;
-            }
+            // Always verify live membership from DB so role updates/removals apply immediately
+            var membership = _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.UserId == userId);
+            if (membership == null) return (userId, 0, string.Empty);
 
-            var currentRole = User.FindFirst("CompanyRole")?.Value;
-            if (string.IsNullOrEmpty(currentRole) && companyId > 0)
-            {
-                var membership = _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.CompanyId == companyId && m.UserId == userId);
-                currentRole = membership?.CompanyRole;
-            }
-
-            return (userId, companyId, currentRole ?? "HR_STAFF");
+            return (userId, membership.CompanyId, membership.CompanyRole ?? "HR_STAFF");
         }
     }
 }

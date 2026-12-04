@@ -12,11 +12,13 @@ namespace RMS.BLL.Services
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IEmailService _emailService;
+        private readonly INotificationService _notificationService;
 
-        public CompanyMemberService(IUnitOfWork unitOfWork, IEmailService emailService)
+        public CompanyMemberService(IUnitOfWork unitOfWork, IEmailService emailService, INotificationService notificationService = null)
         {
             _unitOfWork = unitOfWork;
             _emailService = emailService;
+            _notificationService = notificationService;
         }
 
         public async Task<List<CompanyMemberDto>> GetCompanyMembersAsync(int companyId, int currentUserId)
@@ -130,6 +132,11 @@ namespace RMS.BLL.Services
 
             if (existingUser != null)
             {
+                if (string.Equals(existingUser.Role, "ADMIN", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new CompanyMemberResultDto { Success = false, Message = "Không thể mời tài khoản Quản trị viên hệ thống (System Admin) làm nhân viên doanh nghiệp." };
+                }
+
                 // Check if user already belongs to a company
                 var existingMembership = _unitOfWork.CompanyMembers.GetAll()
                     .FirstOrDefault(m => m.UserId == existingUser.Id);
@@ -147,6 +154,23 @@ namespace RMS.BLL.Services
                 existingUser.Role = "EMPLOYER";
                 existingUser.UpdatedAt = DateTime.Now;
                 _unitOfWork.Users.Update(existingUser);
+
+                // Ensure display name/phone profile exists
+                var existingProfile = _unitOfWork.Candidates.GetAll()
+                    .FirstOrDefault(c => c.UserId == existingUser.Id && !c.IsDeleted);
+                if (existingProfile == null && !string.IsNullOrWhiteSpace(dto.FullName))
+                {
+                    _unitOfWork.Candidates.Add(new Candidate
+                    {
+                        UserId = existingUser.Id,
+                        FullName = dto.FullName.Trim(),
+                        Phone = dto.Phone?.Trim(),
+                        JobSearchStatus = false,
+                        IsDeleted = false,
+                        CreatedAt = DateTime.Now,
+                        UpdatedAt = DateTime.Now
+                    });
+                }
 
                 var newMember = new CompanyMember
                 {
@@ -311,6 +335,16 @@ namespace RMS.BLL.Services
             targetMember.CompanyRole = normalizedRole;
             _unitOfWork.CompanyMembers.Update(targetMember);
             _unitOfWork.Complete();
+
+            if (_notificationService != null && memberUserId != requesterUserId)
+            {
+                var company = _unitOfWork.Companies.GetById(companyId);
+                await _notificationService.CreateUserNotificationAsync(
+                    memberUserId,
+                    "Cập nhật vai trò công ty",
+                    $"Vai trò của bạn tại {company?.CompanyName ?? "doanh nghiệp"} đã được cập nhật thành {GetRoleDisplayName(normalizedRole)}.",
+                    "/Employer/Member");
+            }
 
             return new CompanyMemberResultDto
             {

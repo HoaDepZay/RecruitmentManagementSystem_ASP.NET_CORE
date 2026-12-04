@@ -20,7 +20,16 @@
     showInviteModal: false,
     showEditRoleModal: false,
     showDeleteModal: false,
+    showMatrix: false,
+    searchQuery: '',
+    roleFilter: 'ALL',
     selectedUser: { id: 0, name: '', email: '', role: 'HR_STAFF' },
+    matchesFilter(name, email, role) {
+        const q = this.searchQuery.trim().toLowerCase();
+        const matchRole = this.roleFilter === 'ALL' || role === this.roleFilter;
+        const matchText = !q || name.toLowerCase().includes(q) || email.toLowerCase().includes(q);
+        return matchRole && matchText;
+    },
     openEditRole(id, name, email, role) {
         this.selectedUser = { id, name, email, role };
         this.showEditRoleModal = true;
@@ -154,14 +163,27 @@
 
     <!-- Member Table List Section -->
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="px-6 py-4 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
                 <h3 class="text-base font-bold text-slate-800">Danh sách nhân sự công ty</h3>
                 <p class="text-xs text-slate-500">Phân quyền và quản lý tài khoản thành viên trong tổ chức</p>
             </div>
-            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
-                @totalMembers thành viên
-            </span>
+            <div class="flex items-center gap-2 flex-wrap">
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" x-model="searchQuery" placeholder="Tìm tên, email..." class="pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 outline-none w-48" />
+                </div>
+                <select x-model="roleFilter" class="px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-xl bg-white text-slate-700 outline-none focus:border-blue-500">
+                    <option value="ALL">Tất cả vai trò</option>
+                    <option value="ADMIN">ADMIN</option>
+                    <option value="HR_MANAGER">HR Manager</option>
+                    <option value="HR_STAFF">HR Staff</option>
+                </select>
+                <button type="button" @@click="showMatrix = !showMatrix" class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                    <i data-lucide="shield" class="w-3.5 h-3.5 text-indigo-600"></i>
+                    <span x-text="showMatrix ? 'Ẩn ma trận quyền' : 'Ma trận phân quyền'"></span>
+                </button>
+            </div>
         </div>
 
         @if (Model == null || !Model.Any())
@@ -199,7 +221,8 @@
                         @foreach (var member in Model)
                         {
                             var initial = !string.IsNullOrEmpty(member.FullName) ? member.FullName.Substring(0, 1).ToUpper() : "U";
-                            <tr class="hover:bg-slate-50/60 transition-colors">
+                            <tr class="hover:bg-slate-50/60 transition-colors"
+                                x-show="matchesFilter(@System.Text.Json.JsonSerializer.Serialize(member.FullName), @System.Text.Json.JsonSerializer.Serialize(member.Email), '@member.CompanyRole')">
                                 <td class="py-4 px-6">
                                     <div class="flex items-center gap-3">
                                         <div class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center font-bold text-base shadow-xs flex-shrink-0">
@@ -257,7 +280,7 @@
                                     @if (isAdmin)
                                     {
                                         <div class="flex items-center justify-end gap-2">
-                                            <button @@click="openEditRole(@member.UserId, '@member.FullName', '@member.Email', '@member.CompanyRole')" 
+                                            <button @@click="openEditRole(@member.UserId, @System.Text.Json.JsonSerializer.Serialize(member.FullName), @System.Text.Json.JsonSerializer.Serialize(member.Email), '@member.CompanyRole')" 
                                                     title="Thay đổi vai trò"
                                                     class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl shadow-2xs transition">
                                                 <i data-lucide="sliders" class="w-3.5 h-3.5 text-slate-500"></i>
@@ -266,7 +289,7 @@
 
                                             @if (!member.IsSelf || adminCount > 1)
                                             {
-                                                <button @@click="openDelete(@member.UserId, '@member.FullName', '@member.Email')" 
+                                                <button @@click="openDelete(@member.UserId, @System.Text.Json.JsonSerializer.Serialize(member.FullName), @System.Text.Json.JsonSerializer.Serialize(member.Email))" 
                                                         title="Xóa thành viên"
                                                         class="inline-flex items-center p-1.5 text-xs text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-xl transition">
                                                     <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -285,6 +308,34 @@
                 </table>
             </div>
         }
+    </div>
+
+    <!-- Collapsible RBAC Matrix Card -->
+    <div x-show="showMatrix" x-transition class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden" style="display: none;">
+        <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/70">
+            <h3 class="text-sm font-bold text-slate-800">Ma trận Phân quyền Nội bộ Doanh nghiệp (RBAC)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Quyền thao tác chi tiết theo từng vai trò trong bảng Company_Members</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                    <tr class="border-b border-slate-200 text-slate-500 uppercase bg-slate-50/40">
+                        <th class="py-3 px-6 font-bold">Chức năng / Nghiệp vụ</th>
+                        <th class="py-3 px-4 text-center font-bold text-indigo-700">ADMIN</th>
+                        <th class="py-3 px-4 text-center font-bold text-blue-700">HR MANAGER</th>
+                        <th class="py-3 px-4 text-center font-bold text-emerald-700">HR STAFF</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700">
+                    <tr><td class="py-2.5 px-6 font-medium">Cập nhật hồ sơ doanh nghiệp</td><td class="text-center font-bold text-emerald-600">✓ Toàn quyền</td><td class="text-center text-slate-400">Chỉ xem</td><td class="text-center text-slate-400">Chỉ xem</td></tr>
+                    <tr><td class="py-2.5 px-6 font-medium">Mời thành viên mới</td><td class="text-center font-bold text-emerald-600">✓ Mọi vai trò</td><td class="text-center font-semibold text-blue-600">✓ Chỉ HR Staff</td><td class="text-center text-rose-400">✗</td></tr>
+                    <tr><td class="py-2.5 px-6 font-medium">Thay đổi vai trò / Xóa thành viên</td><td class="text-center font-bold text-emerald-600">✓ Toàn quyền</td><td class="text-center text-rose-400">✗</td><td class="text-center text-rose-400">✗</td></tr>
+                    <tr><td class="py-2.5 px-6 font-medium">Đăng tin / Sửa / Đóng-Mở tin tuyển dụng</td><td class="text-center font-bold text-emerald-600">✓ Có</td><td class="text-center font-bold text-emerald-600">✓ Có</td><td class="text-center text-rose-400">✗</td></tr>
+                    <tr><td class="py-2.5 px-6 font-medium">Xóa tin tuyển dụng</td><td class="text-center font-bold text-emerald-600">✓ Có</td><td class="text-center text-rose-400">✗</td><td class="text-center text-rose-400">✗</td></tr>
+                    <tr><td class="py-2.5 px-6 font-medium">Xem CV, đổi trạng thái ATS &amp; Ghi chú nội bộ</td><td class="text-center font-bold text-emerald-600">✓ Có</td><td class="text-center font-bold text-emerald-600">✓ Có</td><td class="text-center font-bold text-emerald-600">✓ Có</td></tr>
+                </tbody>
+            </table>
+        </div>
     </div>
 
     <!-- MODAL 1: MỜI THÀNH VIÊN MỚI (Alpine.js) -->
@@ -349,13 +400,13 @@
                         var roleItems = new List<DropdownItemViewModel>();
                         if (isAdmin)
                         {
-                            roleItems.Add(new DropdownItemViewModel { Value = "HR_STAFF", Text = "Chuyên viên HR (HR Staff)", Icon = "user", Subtext = "Đăng tin & xử lý hồ sơ" });
-                            roleItems.Add(new DropdownItemViewModel { Value = "HR_MANAGER", Text = "Trưởng nhóm HR (HR Manager)", Icon = "briefcase", Subtext = "Đăng tin & quản lý hồ sơ" });
+                            roleItems.Add(new DropdownItemViewModel { Value = "HR_STAFF", Text = "Chuyên viên HR (HR Staff)", Icon = "user", Subtext = "Xem & xử lý hồ sơ ứng viên" });
+                            roleItems.Add(new DropdownItemViewModel { Value = "HR_MANAGER", Text = "Trưởng nhóm HR (HR Manager)", Icon = "briefcase", Subtext = "Đăng tin, mời HR Staff & quản lý hồ sơ" });
                             roleItems.Add(new DropdownItemViewModel { Value = "ADMIN", Text = "Quản trị viên (ADMIN)", Icon = "shield-check", Subtext = "Toàn quyền công ty" });
                         }
                         else if (isHrManager)
                         {
-                            roleItems.Add(new DropdownItemViewModel { Value = "HR_STAFF", Text = "Chuyên viên HR (HR Staff)", Icon = "user", Subtext = "Đăng tin & xử lý hồ sơ" });
+                            roleItems.Add(new DropdownItemViewModel { Value = "HR_STAFF", Text = "Chuyên viên HR (HR Staff)", Icon = "user", Subtext = "Xem & xử lý hồ sơ ứng viên" });
                         }
                     }
                     @{
