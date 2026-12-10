@@ -17,6 +17,7 @@ namespace RMS.Core.Entities
             CreatedAt = DateTime.Now;
             UpdatedAt = DateTime.Now;
             JobCategories = new HashSet<JobCategory>();
+            JobSubCategories = new HashSet<JobSubCategory>();
             JobLocations = new HashSet<JobLocation>();
             SavedJobs = new HashSet<SavedJob>();
             Applications = new HashSet<Application>();
@@ -81,6 +82,7 @@ namespace RMS.Core.Entities
         public virtual Level Level { get; set; }
 
         public virtual ICollection<JobCategory> JobCategories { get; set; }
+        public virtual ICollection<JobSubCategory> JobSubCategories { get; set; }
         public virtual ICollection<JobLocation> JobLocations { get; set; }
         public virtual ICollection<SavedJob> SavedJobs { get; set; }
         public virtual ICollection<Application> Applications { get; set; }

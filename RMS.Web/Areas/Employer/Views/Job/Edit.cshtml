@@ -25,7 +25,9 @@
         WorkWard = Model.WorkWard,
         CustomCategoryName = Model.CustomCategoryName,
         CategoryIds = Model.CategoryIds ?? new List<int>(),
+        SubCategoryIds = Model.SubCategoryIds ?? new List<int>(),
         Categories = ViewBag.Categories as List<Category> ?? new List<Category>(),
+        SubCategories = ViewBag.SubCategories as List<SubCategory> ?? new List<SubCategory>(),
         Levels = ViewBag.Levels as List<Level> ?? new List<Level>()
     };
 }

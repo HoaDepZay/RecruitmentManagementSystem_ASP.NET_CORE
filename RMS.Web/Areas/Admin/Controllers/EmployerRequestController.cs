@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
@@ -7,6 +8,7 @@ using RMS.BLL.Services;
 using RMS.Core.Entities;
 using RMS.Core.Interfaces;
 using RMS.Web.Areas.Admin.Models;
+using RMS.Web.Helpers;
 
 namespace RMS.Web.Areas.Admin.Controllers
 {
@@ -16,15 +18,20 @@ namespace RMS.Web.Areas.Admin.Controllers
     {
         private readonly IUnitOfWork _unitOfWork;
         private readonly IEmailService _emailService;
+        private readonly ITaxCodeLookupService _taxLookupService;
 
-        public EmployerRequestController(IUnitOfWork unitOfWork, IEmailService emailService)
+        public EmployerRequestController(
+            IUnitOfWork unitOfWork,
+            IEmailService emailService,
+            ITaxCodeLookupService taxLookupService)
         {
             _unitOfWork = unitOfWork;
             _emailService = emailService;
+            _taxLookupService = taxLookupService;
         }
 
         [HttpGet]
-        public IActionResult Index(string status = "PENDING", string q = "")
+        public IActionResult Index(string status = "PENDING", string q = "", int page = 1)
         {
             var allCompanies = _unitOfWork.Companies.GetAll()
                 .Where(c => !c.IsDeleted)
@@ -49,10 +56,11 @@ namespace RMS.Web.Areas.Admin.Controllers
 
             var items = filtered.Select(c =>
             {
-                var member = allMembers.FirstOrDefault(m => m.CompanyId == c.Id && m.CompanyRole == "ADMIN") 
+                var member = allMembers.FirstOrDefault(m => m.CompanyId == c.Id && m.CompanyRole == "ADMIN")
                              ?? allMembers.FirstOrDefault(m => m.CompanyId == c.Id);
                 var user = member != null ? allUsers.FirstOrDefault(u => u.Id == member.UserId) : null;
                 var jobCount = allJobs.Count(j => j.CompanyId == c.Id);
+                var (riskLevel, riskNotes) = AssessCompanyRisk(c, user, allCompanies);
 
                 return new EmployerRequestItemDto
                 {
@@ -64,7 +72,7 @@ namespace RMS.Web.Areas.Admin.Controllers
                     Phone = c.Phone,
                     ContactName = c.ContactName,
                     LogoUrl = c.LogoUrl,
-                    BusinessLicenseUrl = c.BusinessLicenseUrl,
+                    BusinessLicenseUrl = MediaUrlHelper.Resolve(c.BusinessLicenseUrl) ?? c.BusinessLicenseUrl,
                     Status = c.Status ?? "PENDING",
                     RejectionReason = c.RejectionReason,
                     CreatedAt = c.CreatedAt,
@@ -73,7 +81,9 @@ namespace RMS.Web.Areas.Admin.Controllers
                     OwnerEmail = user?.Email,
                     OwnerEmailVerified = user?.IsEmailVerified ?? false,
                     OwnerStatus = user?.Status ?? "INACTIVE",
-                    TotalJobs = jobCount
+                    TotalJobs = jobCount,
+                    RiskLevel = riskLevel,
+                    RiskNotes = riskNotes
                 };
             }).ToList();
 
@@ -92,10 +102,12 @@ namespace RMS.Web.Areas.Admin.Controllers
 
             // Order: PENDING first, then by CreatedAt DESC
             items = items.OrderByDescending(i => i.CreatedAt).ToList();
+            var (pagedItems, pagination) = PaginationHelper.Paginate(items, page, 12, "indigo");
+            ViewBag.Pagination = pagination;
 
             var viewModel = new EmployerRequestIndexViewModel
             {
-                Companies = items,
+                Companies = pagedItems,
                 PendingCount = pendingCount,
                 ApprovedCount = approvedCount,
                 RejectedCount = rejectedCount,
@@ -294,7 +306,7 @@ namespace RMS.Web.Areas.Admin.Controllers
                 company.Phone,
                 company.ContactName,
                 company.LogoUrl,
-                company.BusinessLicenseUrl,
+                BusinessLicenseUrl = MediaUrlHelper.Resolve(company.BusinessLicenseUrl) ?? company.BusinessLicenseUrl,
                 company.Status,
                 company.RejectionReason,
                 CreatedAt = company.CreatedAt.ToString("dd/MM/yyyy HH:mm"),
@@ -310,6 +322,141 @@ namespace RMS.Web.Areas.Admin.Controllers
             };
 
             return Json(new { success = true, data });
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> VerifyTaxCode(string taxCode, string companyName = null)
+        {
+            var result = await _taxLookupService.LookupAsync(taxCode, companyName);
+            return Json(result);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> BulkApprove(List<int> ids)
+        {
+            if (ids == null || !ids.Any())
+            {
+                TempData["Error"] = "Vui lòng chọn ít nhất 1 doanh nghiệp để phê duyệt.";
+                return RedirectToAction("Index", new { status = "PENDING" });
+            }
+
+            int approvedCount = 0;
+            foreach (var id in ids.Distinct())
+            {
+                var company = _unitOfWork.Companies.GetById(id);
+                if (company == null || company.IsDeleted || string.Equals(company.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                company.Status = "APPROVED";
+                company.RejectionReason = null;
+                company.UpdatedAt = DateTime.Now;
+                _unitOfWork.Companies.Update(company);
+
+                var member = _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.CompanyId == id && m.CompanyRole == "ADMIN")
+                             ?? _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.CompanyId == id);
+                if (member != null)
+                {
+                    var user = _unitOfWork.Users.GetById(member.UserId);
+                    if (user != null)
+                    {
+                        user.Status = "ACTIVE";
+                        user.UpdatedAt = DateTime.Now;
+                        _unitOfWork.Users.Update(user);
+
+                        try
+                        {
+                            var emailBody = $@"
+                                <div style='font-family: Arial, sans-serif; line-height: 1.6; color: #333;'>
+                                    <h2 style='color: #047857;'>Hồ sơ Doanh nghiệp đã được phê duyệt!</h2>
+                                    <p>Xin chào <b>{company.CompanyName}</b>,</p>
+                                    <p>Hồ sơ doanh nghiệp (MST: <b>{company.TaxCode}</b>) của Quý công ty đã được phê duyệt. Tài khoản <b>{user.Email}</b> hiện có thể đăng nhập ngay.</p>
+                                </div>";
+                            await _emailService.SendEmailAsync(user.Email, $"[NexusTalent] Hồ sơ Doanh nghiệp '{company.CompanyName}' đã được phê duyệt", emailBody);
+                        }
+                        catch { }
+                    }
+                }
+                approvedCount++;
+            }
+
+            _unitOfWork.Complete();
+            TempData["Success"] = $"Đã phê duyệt hàng loạt thành công {approvedCount} doanh nghiệp.";
+            return RedirectToAction("Index", new { status = "APPROVED" });
+        }
+
+        private static (string RiskLevel, List<string> RiskNotes) AssessCompanyRisk(Company company, User owner, List<Company> allCompanies)
+        {
+            var notes = new List<string>();
+            int score = 0;
+
+            if (owner != null && owner.IsEmailVerified)
+            {
+                score += 1;
+                notes.Add("Đã xác thực OTP");
+            }
+            else
+            {
+                notes.Add("Chưa xác thực Email OTP");
+            }
+
+            bool hasRealLicense = !string.IsNullOrWhiteSpace(company.BusinessLicenseUrl)
+                                  && !company.BusinessLicenseUrl.Contains("pending.pdf", StringComparison.OrdinalIgnoreCase);
+            if (hasRealLicense)
+            {
+                score += 1;
+                notes.Add("Đã tải lên Giấy phép KD");
+            }
+            else
+            {
+                notes.Add("Chưa có file GPKD thật");
+            }
+
+            var emailDomain = (owner?.Email ?? "").Split('@').LastOrDefault()?.Trim().ToLowerInvariant() ?? "";
+            var freeDomains = new[] { "gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com" };
+            bool isFreeEmail = string.IsNullOrEmpty(emailDomain) || freeDomains.Contains(emailDomain);
+
+            if (!isFreeEmail && !string.IsNullOrWhiteSpace(company.Website))
+            {
+                if (Uri.TryCreate(company.Website.StartsWith("http") ? company.Website : "https://" + company.Website, UriKind.Absolute, out var uri))
+                {
+                    var host = uri.Host.Replace("www.", "").ToLowerInvariant();
+                    if (host == emailDomain || host.EndsWith("." + emailDomain) || emailDomain.EndsWith("." + host))
+                    {
+                        score += 2;
+                        notes.Add("Email khớp domain Website");
+                    }
+                }
+            }
+            else if (isFreeEmail)
+            {
+                notes.Add("Dùng Email cá nhân");
+            }
+
+            if (!string.IsNullOrWhiteSpace(company.TaxCode))
+            {
+                var taxNorm = company.TaxCode.Trim().ToLowerInvariant();
+                bool hasBlockedOrRejectedDup = allCompanies.Any(other =>
+                    other.Id != company.Id
+                    && !other.IsDeleted
+                    && (other.TaxCode ?? "").Trim().ToLowerInvariant() == taxNorm
+                    && (string.Equals(other.Status, "BLOCKED", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(other.Status, "REJECTED", StringComparison.OrdinalIgnoreCase)));
+
+                if (hasBlockedOrRejectedDup)
+                {
+                    notes.Add("Trùng MST với DN từng bị khóa/từ chối");
+                    return ("WARNING", notes);
+                }
+            }
+
+            if (owner == null || !owner.IsEmailVerified)
+                return ("WARNING", notes);
+
+            if (score >= 3 || (score >= 2 && hasRealLicense))
+                return ("HIGH_TRUST", notes);
+
+            return ("MEDIUM", notes);
         }
     }
 }

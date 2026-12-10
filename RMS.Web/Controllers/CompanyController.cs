@@ -8,6 +8,8 @@ using RMS.BLL.DTOs;
 using RMS.BLL.Services;
 using RMS.Core.Entities;
 using RMS.Core.Interfaces;
+using RMS.Web.Helpers;
+using RMS.Web.Models;
 
 namespace RMS.Web.Controllers
 {
@@ -16,19 +18,22 @@ namespace RMS.Web.Controllers
         private readonly IUnitOfWork _unitOfWork;
         private readonly ICompanyReviewService _reviewService;
         private readonly IFollowCompanyService _followService;
+        private readonly ICurationService _curationService;
 
         public CompanyController(
             IUnitOfWork unitOfWork,
             ICompanyReviewService reviewService,
-            IFollowCompanyService followService)
+            IFollowCompanyService followService,
+            ICurationService curationService)
         {
             _unitOfWork = unitOfWork;
             _reviewService = reviewService;
             _followService = followService;
+            _curationService = curationService;
         }
 
         // GET: /Company
-        public async Task<IActionResult> Index(string search = null)
+        public async Task<IActionResult> Index(string search = null, int page = 1)
         {
             var companies = _unitOfWork.Companies.GetAll()
                 .Where(c => !c.IsDeleted && (c.Status == "APPROVED" || c.Status == "ACTIVE" || c.Status == "PENDING"))
@@ -43,7 +48,14 @@ namespace RMS.Web.Controllers
                 ).ToList();
             }
 
-            var companyIds = companies.Select(c => c.Id).ToList();
+            var featuredPlacements = _curationService.GetEffectiveCompanyPlacementsBySection("COMPANY_FEATURED");
+            companies = companies
+                .OrderByDescending(c => featuredPlacements.ContainsKey(c.Id) ? featuredPlacements[c.Id].Priority : 0)
+                .ThenByDescending(c => c.CreatedAt)
+                .ToList();
+
+            var (pagedCompanies, pagination) = PaginationHelper.Paginate(companies, page, 12, "emerald");
+            var companyIds = pagedCompanies.Select(c => c.Id).ToList();
 
             // Count active jobs
             var activeJobs = _unitOfWork.Jobs.GetAll()
@@ -61,8 +73,9 @@ namespace RMS.Web.Controllers
             ViewBag.ActiveJobs = activeJobs;
             ViewBag.Ratings = ratings;
             ViewBag.Search = search;
+            ViewBag.Pagination = pagination;
 
-            return View(companies);
+            return View(pagedCompanies);
         }
 
         // GET: /Company/Detail/{id}

@@ -1,6 +1,14 @@
 @model RMS.Web.ViewComponents.JobCardModel
 @{
     var resolvedLogo = RMS.Web.Helpers.MediaUrlHelper.Resolve(Model.CompanyLogoUrl);
+    string badgeLabel = !string.IsNullOrWhiteSpace(Model.BadgeText) ? Model.BadgeText : (Model.IsHot ? "HOT" : null);
+    string badgeBgClass = (Model.BadgeColor ?? "rose").ToLowerInvariant() switch
+    {
+        "amber" => "bg-amber-500 text-white",
+        "indigo" => "bg-indigo-600 text-white",
+        "emerald" => "bg-emerald-600 text-white",
+        _ => "bg-rose-500 text-white"
+    };
 }
 
 @if (string.Equals(Model.Variant, "compact", System.StringComparison.OrdinalIgnoreCase))
@@ -19,9 +27,9 @@
             </a>
             <div class="min-w-0 flex-1">
                 <a href="/Job/Detail/@Model.Id" title="@Model.Title" class="text-[13.5px] font-bold text-slate-900 group-hover:text-[#00b14f] transition-colors leading-snug line-clamp-2 block">
-                    @if (Model.IsHot)
+                    @if (!string.IsNullOrEmpty(badgeLabel))
                     {
-                        <span class="inline-block align-middle bg-rose-500 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded mr-1 tracking-wide uppercase">HOT</span>
+                        <span class="inline-block align-middle @badgeBgClass text-[9px] font-extrabold px-1.5 py-0.5 rounded mr-1 tracking-wide uppercase">@badgeLabel</span>
                     }
                     <span>@Model.Title</span>
                 </a>
@@ -75,9 +83,9 @@ else
             </a>
             <div>
                 <a href="/Job/Detail/@Model.Id" class="text-base font-bold text-slate-900 group-hover:text-[#00b14f] transition line-clamp-1">
-                    @if (Model.IsHot)
+                    @if (!string.IsNullOrEmpty(badgeLabel))
                     {
-                        <span class="inline-block bg-rose-500 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded mr-1.5 uppercase">HOT</span>
+                        <span class="inline-block @badgeBgClass text-[10px] font-extrabold px-1.5 py-0.5 rounded mr-1.5 uppercase">@badgeLabel</span>
                     }
                     @Model.Title
                 </a>

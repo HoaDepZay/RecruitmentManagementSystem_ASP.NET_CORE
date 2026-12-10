@@ -82,6 +82,52 @@
                 </a>
             </div>
         }
+        else if (ViewBag.Step == "EmployerPendingSuccess")
+        {
+            <div class="text-center py-4 space-y-5">
+                <div class="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-[#00b14f] to-emerald-600 text-white shadow-lg shadow-emerald-500/25 mx-auto">
+                    <i data-lucide="sparkles" class="w-10 h-10"></i>
+                </div>
+
+                <div>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-50 text-[#009643] border border-emerald-200 mb-3">
+                        <i data-lucide="badge-check" class="w-3.5 h-3.5"></i>
+                        Xác thực Email thành công
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                        Chào mừng @ViewBag.CompanyName đến với NexusTalent!
+                    </h2>
+                    <p class="mt-2.5 text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+                        Email <strong class="text-[#009643]">@ViewBag.Email</strong> đã được xác nhận thành công.
+                    </p>
+                </div>
+
+                <div class="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200/80 rounded-2xl p-5 text-left space-y-2.5">
+                    <div class="flex items-start gap-3">
+                        <div class="w-8 h-8 rounded-xl bg-white text-[#00b14f] flex items-center justify-center flex-shrink-0 shadow-2xs mt-0.5">
+                            <i data-lucide="clock-3" class="w-4 h-4"></i>
+                        </div>
+                        <div class="text-xs sm:text-sm text-emerald-950 leading-relaxed">
+                            <p class="font-bold text-[#009643]">Hồ sơ doanh nghiệp đang được tiếp nhận kiểm duyệt</p>
+                            <p class="text-emerald-900/80 mt-1">
+                                Ban Quản trị NexusTalent đang xác minh thông tin pháp lý của Quý công ty. Ngay khi hồ sơ được phê duyệt, chúng tôi sẽ gửi email thông báo để bạn bắt đầu đăng tin tuyển dụng và tìm kiếm ứng viên tài năng!
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                    <a href="/" class="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#00b14f] hover:bg-[#009643] text-white text-sm font-bold shadow-sm hover:shadow transition">
+                        <i data-lucide="home" class="w-4 h-4"></i>
+                        <span>Khám phá Trang chủ</span>
+                    </a>
+                    <a href="/Auth/Login" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        <span>Đến trang Đăng nhập</span>
+                    </a>
+                </div>
+            </div>
+        }
         else
         {
             <div class="text-center mb-6">
@@ -166,12 +212,19 @@
                         </div>
                         <div>
                             <label for="taxCode" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Mã số thuế</label>
-                            <div class="relative rounded-xl shadow-2xs">
-                                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                                    <i data-lucide="file-text" class="w-4 h-4 text-slate-400"></i>
+                            <div class="flex gap-2">
+                                <div class="relative flex-1 rounded-xl shadow-2xs">
+                                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                                        <i data-lucide="file-text" class="w-4 h-4 text-slate-400"></i>
+                                    </div>
+                                    <input type="text" name="taxCode" id="taxCode" class="block w-full pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition text-sm text-slate-800" placeholder="0109876543">
                                 </div>
-                                <input type="text" name="taxCode" id="taxCode" class="block w-full pl-10 pr-3.5 py-2.5 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition text-sm text-slate-800" placeholder="0109876543">
+                                <button type="button" id="btnLookupTax"
+                                        class="px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#009643] border border-emerald-200 text-xs font-bold whitespace-nowrap transition cursor-pointer">
+                                    Lấy từ MST
+                                </button>
                             </div>
+                            <p id="taxLookupHint" class="text-[11px] mt-1 hidden"></p>
                         </div>
                     </div>
 
@@ -257,3 +310,41 @@
         }
     </div>
 </div>
+
+@section Scripts {
+<script>
+    document.getElementById('btnLookupTax')?.addEventListener('click', async function () {
+        const taxInput = document.getElementById('taxCode');
+        const hint = document.getElementById('taxLookupHint');
+        const companyInput = document.getElementById('companyName');
+        const addressInput = document.getElementById('address');
+        const taxCode = (taxInput?.value || '').trim();
+        if (!taxCode) {
+            hint.textContent = 'Vui lòng nhập Mã số thuế trước.';
+            hint.className = 'text-[11px] mt-1 text-amber-600 font-semibold';
+            return;
+        }
+        this.disabled = true;
+        this.textContent = 'Đang tra...';
+        try {
+            const res = await fetch('/Auth/LookupTaxCode?taxCode=' + encodeURIComponent(taxCode));
+            const data = await res.json();
+            if (data.success && data.companyName) {
+                if (companyInput) companyInput.value = data.companyName;
+                if (addressInput && data.address) addressInput.value = data.address;
+                hint.textContent = 'Đã tự động điền thông tin ĐKKD: ' + data.companyName;
+                hint.className = 'text-[11px] mt-1 text-emerald-600 font-semibold';
+            } else {
+                hint.textContent = data.message || 'Không tìm thấy thông tin MST.';
+                hint.className = 'text-[11px] mt-1 text-rose-600 font-semibold';
+            }
+        } catch {
+            hint.textContent = 'Không thể kết nối dịch vụ tra cứu MST.';
+            hint.className = 'text-[11px] mt-1 text-rose-600 font-semibold';
+        } finally {
+            this.disabled = false;
+            this.textContent = 'Lấy từ MST';
+        }
+    });
+</script>
+}

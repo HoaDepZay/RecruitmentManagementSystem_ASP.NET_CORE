@@ -42,7 +42,7 @@
             <span asp-validation-for="Keywords" class="text-xs text-rose-600 mt-1 block"></span>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <vc:dropdown model="@(new DropdownViewModel {
                 Id = "CategoryId",
                 Name = "CategoryId",
@@ -51,6 +51,22 @@
                 SelectedValue = Model.CategoryId?.ToString() ?? "",
                 Items = new[] { new DropdownItemViewModel { Value = "", Text = "-- Tất cả ngành nghề --" } }
                     .Concat(Model.Categories.Select(c => new DropdownItemViewModel { Value = c.Id.ToString(), Text = c.Name })).ToList()
+            })" />
+            @{
+                var alertCatMap = Model.Categories.ToDictionary(c => c.Id, c => c.Name);
+            }
+            <vc:dropdown model="@(new DropdownViewModel {
+                Id = "SubCategoryId",
+                Name = "SubCategoryId",
+                Label = "Chuyên môn con",
+                Placeholder = "-- Tất cả chuyên môn --",
+                SelectedValue = Model.SubCategoryId?.ToString() ?? "",
+                Items = new[] { new DropdownItemViewModel { Value = "", Text = "-- Tất cả chuyên môn --" } }
+                    .Concat(Model.SubCategories.Select(sc => new DropdownItemViewModel {
+                        Value = sc.Id.ToString(),
+                        Text = sc.Name,
+                        Subtext = alertCatMap.ContainsKey(sc.CategoryId) ? alertCatMap[sc.CategoryId] : ""
+                    })).ToList()
             })" />
             <vc:dropdown model="@(new DropdownViewModel {
                 Id = "LocationId",

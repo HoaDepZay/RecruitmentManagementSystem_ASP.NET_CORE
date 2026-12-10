@@ -127,9 +127,11 @@ namespace RMS.Web.Areas.Candidate.Controllers
                 DesiredProvince = expectation?.DesiredProvince,
                 DesiredWard = expectation?.DesiredWard,
                 DesiredCategoryId = expectation?.DesiredCategoryId,
+                DesiredSubCategoryId = expectation?.DesiredSubCategoryId,
                 CareerSummary = expectation?.Summary,
                 ProfileCompletionPercent = completion,
-                MissingFields = missing
+                MissingFields = missing,
+                SubCategories = _unitOfWork.SubCategories.GetAll().OrderBy(s => s.CategoryId).ThenBy(s => s.Name).ToList()
             };
 
             return View(vm);
@@ -267,13 +269,14 @@ namespace RMS.Web.Areas.Candidate.Controllers
                     existingExp.DesiredProvince = model.DesiredProvince;
                     existingExp.DesiredWard = model.DesiredWard;
                     existingExp.DesiredCategoryId = model.DesiredCategoryId;
+                    existingExp.DesiredSubCategoryId = model.DesiredSubCategoryId;
                     existingExp.Summary = model.CareerSummary;
                     existingExp.UpdatedAt = DateTime.Now;
                     _unitOfWork.CandidateCareerExpectations.Update(existingExp);
                 }
                 else if (model.DesiredSalaryMin.HasValue || model.DesiredSalaryMax.HasValue ||
                          !string.IsNullOrEmpty(model.DesiredJobType) || matchedLocId.HasValue ||
-                         !string.IsNullOrEmpty(model.DesiredProvince) || model.DesiredCategoryId.HasValue ||
+                         !string.IsNullOrEmpty(model.DesiredProvince) || model.DesiredCategoryId.HasValue || model.DesiredSubCategoryId.HasValue ||
                          !string.IsNullOrEmpty(model.CareerSummary))
                 {
                     var newExp = new CandidateCareerExpectation
@@ -286,6 +289,7 @@ namespace RMS.Web.Areas.Candidate.Controllers
                         DesiredProvince = model.DesiredProvince,
                         DesiredWard = model.DesiredWard,
                         DesiredCategoryId = model.DesiredCategoryId,
+                        DesiredSubCategoryId = model.DesiredSubCategoryId,
                         Summary = model.CareerSummary,
                         UpdatedAt = DateTime.Now
                     };

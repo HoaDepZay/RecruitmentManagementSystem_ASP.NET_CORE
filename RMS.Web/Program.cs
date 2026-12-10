@@ -21,6 +21,7 @@ var authBuilder = builder.Services.AddAuthentication(options =>
     {
         options.LoginPath = "/Auth/Login";
         options.AccessDeniedPath = "/Auth/AccessDenied";
+        options.Events.OnValidatePrincipal = RMS.Web.Security.EmployerMembershipCookieValidator.ValidateAsync;
         options.Events.OnRedirectToAccessDenied = context =>
         {
             bool isAdmin = context.HttpContext.User.IsInRole("ADMIN") || context.HttpContext.User.IsInRole("Admin");
@@ -58,10 +59,37 @@ var authBuilder = builder.Services.AddAuthentication(options =>
             IssuerSigningKey = new Microsoft.IdentityModel.Tokens.SymmetricSecurityKey(System.Text.Encoding.UTF8.GetBytes(builder.Configuration["JwtSettings:SecretKey"] ?? "super_secret_key_12345678901234567890")),
             ClockSkew = TimeSpan.Zero
         };
+        options.Events.OnTokenValidated = context =>
+        {
+            var principal = context.Principal;
+            if (principal?.IsInRole("EMPLOYER") != true)
+                return Task.CompletedTask;
+
+            var userIdValue = principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var unitOfWork = context.HttpContext.RequestServices.GetService<IUnitOfWork>();
+            if (!int.TryParse(userIdValue, out var userId) || unitOfWork == null)
+            {
+                context.Fail("Employer membership is no longer active.");
+                return Task.CompletedTask;
+            }
+
+            var user = unitOfWork.Users.GetById(userId);
+            var membership = unitOfWork.CompanyMembers.GetAll().FirstOrDefault(member => member.UserId == userId);
+            var company = membership == null ? null : unitOfWork.Companies.GetById(membership.CompanyId);
+            var tokenCompanyId = principal.FindFirst("CompanyId")?.Value;
+            if (user == null || user.IsDeleted || !string.Equals(user.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase) ||
+                membership == null || company == null || company.IsDeleted ||
+                !string.Equals(company.Status, "APPROVED", StringComparison.OrdinalIgnoreCase) ||
+                (tokenCompanyId != null && tokenCompanyId != membership.CompanyId.ToString()))
+                context.Fail("Employer membership is no longer active.");
+
+            return Task.CompletedTask;
+        };
     });
 
-var googleClientId = builder.Configuration["Authentication:Google:ClientId"];
-var googleClientSecret = builder.Configuration["Authentication:Google:ClientSecret"];
+var googleSettings = builder.Configuration.GetSection("Authentication:Google");
+var googleClientId = googleSettings["ClientId"];
+var googleClientSecret = googleSettings["ClientSecret"];
 if (!string.IsNullOrWhiteSpace(googleClientId) && !string.IsNullOrWhiteSpace(googleClientSecret))
 {
     authBuilder.AddGoogle(options =>
@@ -101,12 +129,18 @@ builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ICandidateService, CandidateService>();
 builder.Services.AddScoped<IJobAlertService, JobAlertService>();
+builder.Services.AddScoped<IAdminAnalyticsService, AdminAnalyticsService>();
+builder.Services.AddScoped<ICurationService, CurationService>();
+builder.Services.AddScoped<ISubscriptionService, SubscriptionService>();
+builder.Services.AddScoped<ICategoryService, CategoryService>();
+builder.Services.AddHttpClient<ITaxCodeLookupService, VietQrTaxCodeService>();
 builder.Services.AddScoped<ICompanyReviewService, CompanyReviewService>();
 builder.Services.AddScoped<IFollowCompanyService, FollowCompanyService>();
 builder.Services.AddScoped<ICareerExpectationService, CareerExpectationService>();
 builder.Services.AddScoped<JobExpireScheduler>();
 builder.Services.AddHostedService<RMS.Web.Services.JobExpireHostedService>();
 builder.Services.AddHostedService<RMS.Web.Services.JobAlertHostedService>();
+builder.Services.AddHostedService<RMS.Web.Services.SubscriptionMaintenanceHostedService>();
 builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();

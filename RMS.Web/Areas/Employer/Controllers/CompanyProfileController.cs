@@ -31,8 +31,31 @@ namespace RMS.Web.Areas.Employer.Controllers
             if (company == null)
             {
                 ViewBag.Error = "Tài khoản của bạn chưa được liên kết với hồ sơ doanh nghiệp nào.";
+                ViewBag.ProfileCompletionPercent = 0;
+                ViewBag.MissingProfileFields = Array.Empty<string>();
                 return View(new Company());
             }
+
+            var profileFields = new (string Label, bool IsComplete)[]
+            {
+                ("Tên công ty", !string.IsNullOrWhiteSpace(company.CompanyName)),
+                ("Mã số thuế", !string.IsNullOrWhiteSpace(company.TaxCode)),
+                ("Địa chỉ", !string.IsNullOrWhiteSpace(company.Address)),
+                ("Ngành nghề", !string.IsNullOrWhiteSpace(company.Industry)),
+                ("Quy mô nhân sự", !string.IsNullOrWhiteSpace(company.CompanySize)),
+                ("Khu vực hoạt động", !string.IsNullOrWhiteSpace(company.WorkArea)),
+                ("Giới thiệu công ty", !string.IsNullOrWhiteSpace(company.Description)),
+                ("Website", !string.IsNullOrWhiteSpace(company.Website)),
+                ("Logo", !string.IsNullOrWhiteSpace(company.LogoUrl)),
+                ("Giấy phép kinh doanh", !string.IsNullOrWhiteSpace(company.BusinessLicenseUrl))
+            };
+
+            var completedFields = profileFields.Count(field => field.IsComplete);
+            ViewBag.ProfileCompletionPercent = completedFields * 100 / profileFields.Length;
+            ViewBag.MissingProfileFields = profileFields
+                .Where(field => !field.IsComplete)
+                .Select(field => field.Label)
+                .ToArray();
 
             return View(company);
         }

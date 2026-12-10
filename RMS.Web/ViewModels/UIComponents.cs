@@ -45,6 +45,8 @@ namespace RMS.Web.ViewModels
         public string HelpText { get; set; } = "";
         /// <summary>Tên biến AlpineJS ở component cha để đồng bộ 2 chiều (VD: "selectedUser.role").</summary>
         public string AlpineModel { get; set; } = "";
+        /// <summary>URL API JSON trả về [{ value, text, subtext }] khi tìm kiếm từ khóa (cho danh sách lớn).</summary>
+        public string RemoteUrl { get; set; } = "";
         public List<DropdownItemViewModel> Items { get; set; } = new List<DropdownItemViewModel>();
     }
 }

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RMS.Core.Interfaces;
 using RMS.Web.Areas.Employer.ViewModels;
+using RMS.Web.Helpers;
 
 namespace RMS.Web.Areas.Employer.Controllers
 {
@@ -20,7 +21,7 @@ namespace RMS.Web.Areas.Employer.Controllers
         }
 
         [HttpGet]
-        public IActionResult Index()
+        public IActionResult Index(int page = 1)
         {
             var companyId = GetCurrentCompanyId();
             if (companyId == 0)
@@ -63,7 +64,10 @@ namespace RMS.Web.Areas.Employer.Controllers
                 })
                 .ToList();
 
-            return View(followers);
+            var (pagedFollowers, pagination) = PaginationHelper.Paginate(followers, page, 12, "blue");
+            ViewBag.TotalCount = followers.Count;
+            ViewBag.Pagination = pagination;
+            return View(pagedFollowers);
         }
 
         [HttpGet("/Candidate/Profile/{candidateId:int}")]

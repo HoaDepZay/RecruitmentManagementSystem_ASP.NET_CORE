@@ -48,6 +48,9 @@ namespace RMS.Core.Entities
         /// <summary>Ngành nghề mong muốn</summary>
         public int? DesiredCategoryId { get; set; }
 
+        /// <summary>Chuyên môn con (Sub-category) mong muốn</summary>
+        public int? DesiredSubCategoryId { get; set; }
+
         /// <summary>Mô tả ngắn về bản thân / mong muốn nghề nghiệp</summary>
         public string Summary { get; set; }
 
@@ -62,5 +65,8 @@ namespace RMS.Core.Entities
 
         [ForeignKey("DesiredCategoryId")]
         public virtual Category DesiredCategory { get; set; }
+
+        [ForeignKey("DesiredSubCategoryId")]
+        public virtual SubCategory DesiredSubCategory { get; set; }
     }
 }

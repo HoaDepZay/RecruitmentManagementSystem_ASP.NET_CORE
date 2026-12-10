@@ -37,18 +37,18 @@
     else
     {
         <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div class="hidden grid-cols-[minmax(220px,1.4fr)_minmax(180px,1fr)_minmax(140px,.8fr)_180px] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-3 text-[11px] font-bold uppercase tracking-wide text-slate-500 md:grid">
-                <span>Ứng viên</span><span>Trạng thái</span><span>Theo dõi từ</span><span class="text-right">Thao tác</span>
+            <div class="hidden grid-cols-[minmax(220px,1.5fr)_minmax(180px,1fr)_160px] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-3 text-[11px] font-bold uppercase tracking-wide text-slate-500 md:grid">
+                <span>Ứng viên</span><span>Trạng thái</span><span class="text-right">Theo dõi từ</span>
             </div>
             @foreach (var follower in Model)
             {
                 var avatar = RMS.Web.Helpers.MediaUrlHelper.Resolve(follower.AvatarUrl)
                     ?? $"https://ui-avatars.com/api/?name={System.Net.WebUtility.UrlEncode(follower.FullName ?? "Ứng viên")}&background=ecfdf5&color=047857&size=96";
-                <article class="grid grid-cols-1 items-center gap-4 border-b border-slate-100 p-4 transition last:border-b-0 hover:bg-slate-50/70 md:grid-cols-[minmax(220px,1.4fr)_minmax(180px,1fr)_minmax(140px,.8fr)_180px] md:px-5">
+                <a href="/Candidate/Profile/@follower.CandidateId" class="grid grid-cols-1 items-center gap-4 border-b border-slate-100 p-4 transition last:border-b-0 hover:bg-emerald-50/40 md:grid-cols-[minmax(220px,1.5fr)_minmax(180px,1fr)_160px] md:px-5 group">
                     <div class="flex min-w-0 items-center gap-4">
                         <img src="@avatar" alt="Ảnh đại diện @follower.FullName" class="h-12 w-12 shrink-0 rounded-2xl border border-slate-100 object-cover" />
                         <div class="min-w-0">
-                            <h2 class="truncate text-sm font-bold text-slate-900">@follower.FullName</h2>
+                            <h2 class="truncate text-sm font-bold text-slate-900 group-hover:text-emerald-700 transition">@follower.FullName</h2>
                             <p class="mt-1 truncate text-xs text-slate-500">@(string.IsNullOrWhiteSpace(follower.Headline) ? "Ứng viên đang quan tâm đến công ty" : follower.Headline)</p>
                         </div>
                     </div>
@@ -58,13 +58,10 @@
                         </span>
                         @if (follower.IsPublicProfile) { <span class="ml-1 inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">Công khai</span> }
                     </div>
-                    <p class="text-xs font-medium text-slate-500"><span class="md:hidden">Theo dõi từ </span>@follower.FollowedAt.ToString("dd/MM/yyyy")</p>
-                    <a href="/Candidate/Profile/@follower.CandidateId" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/20 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-primary/50 md:justify-self-end">
-                        <i data-lucide="user-round-search" class="h-4 w-4"></i>
-                        Xem hồ sơ
-                    </a>
-                </article>
+                    <p class="text-xs font-medium text-slate-500 md:text-right"><span class="md:hidden">Theo dõi từ </span>@follower.FollowedAt.ToString("dd/MM/yyyy")</p>
+                </a>
             }
         </section>
+        <vc:pagination model="@(ViewBag.Pagination as RMS.Web.Models.PaginationViewModel)" />
     }
 </div>

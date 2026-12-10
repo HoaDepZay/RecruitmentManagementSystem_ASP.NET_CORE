@@ -46,6 +46,13 @@ namespace RMS.BLL.Services
                 categoryName = cat?.Name;
             }
 
+            string subCategoryName = null;
+            if (expectation.DesiredSubCategoryId.HasValue)
+            {
+                var sub = _unitOfWork.SubCategories.GetById(expectation.DesiredSubCategoryId.Value);
+                subCategoryName = sub?.Name;
+            }
+
             return new CareerExpectationDto
             {
                 Id = expectation.Id,
@@ -57,6 +64,8 @@ namespace RMS.BLL.Services
                 DesiredLocationName = locationName,
                 DesiredCategoryId = expectation.DesiredCategoryId,
                 DesiredCategoryName = categoryName,
+                DesiredSubCategoryId = expectation.DesiredSubCategoryId,
+                DesiredSubCategoryName = subCategoryName,
                 Summary = expectation.Summary,
                 UpdatedAt = expectation.UpdatedAt
             };
@@ -110,6 +119,7 @@ namespace RMS.BLL.Services
                     : dto.DesiredJobType.ToUpper().Trim();
                 existing.DesiredLocationId = dto.DesiredLocationId;
                 existing.DesiredCategoryId = dto.DesiredCategoryId;
+                existing.DesiredSubCategoryId = dto.DesiredSubCategoryId;
                 existing.Summary = dto.Summary?.Trim();
                 existing.UpdatedAt = DateTime.Now;
 
@@ -131,6 +141,7 @@ namespace RMS.BLL.Services
                         : dto.DesiredJobType.ToUpper().Trim(),
                     DesiredLocationId = dto.DesiredLocationId,
                     DesiredCategoryId = dto.DesiredCategoryId,
+                    DesiredSubCategoryId = dto.DesiredSubCategoryId,
                     Summary = dto.Summary?.Trim(),
                     UpdatedAt = DateTime.Now
                 };

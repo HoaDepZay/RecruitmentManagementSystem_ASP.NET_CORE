@@ -19,12 +19,25 @@ namespace RMS.Web.Controllers
         private readonly IUnitOfWork _unitOfWork;
         private readonly IAuthService _authService;
         private readonly IAuthenticationSchemeProvider _schemeProvider;
+        private readonly ITaxCodeLookupService _taxLookupService;
 
-        public AuthController(IUnitOfWork unitOfWork, IAuthService authService, IAuthenticationSchemeProvider schemeProvider)
+        public AuthController(
+            IUnitOfWork unitOfWork,
+            IAuthService authService,
+            IAuthenticationSchemeProvider schemeProvider,
+            ITaxCodeLookupService taxLookupService)
         {
             _unitOfWork = unitOfWork;
             _authService = authService;
             _schemeProvider = schemeProvider;
+            _taxLookupService = taxLookupService;
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> LookupTaxCode(string taxCode)
+        {
+            var result = await _taxLookupService.LookupAsync(taxCode);
+            return Json(result);
         }
 
         [HttpGet]
@@ -150,6 +163,16 @@ namespace RMS.Web.Controllers
                     var candidate = _unitOfWork.Candidates.GetAll().FirstOrDefault(c => c.UserId == user.Id);
                     if (candidate != null && !string.IsNullOrEmpty(candidate.FullName))
                         displayName = candidate.FullName;
+
+                    var member = _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.UserId == user.Id);
+                    var memberCompany = member == null ? null : _unitOfWork.Companies.GetById(member.CompanyId);
+                    if (member != null && memberCompany != null &&
+                        !memberCompany.IsDeleted && string.Equals(memberCompany.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
+                    {
+                        companyId = member.CompanyId;
+                        companyRole = member.CompanyRole;
+                        companyName = memberCompany.CompanyName;
+                    }
                 }
                 else if (user.Role == "EMPLOYER" || user.Role == "Employer")
                 {
@@ -184,11 +207,19 @@ namespace RMS.Web.Controllers
             {
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
                 new Claim(ClaimTypes.Name, displayName),
-                new Claim(ClaimTypes.Email, email),
-                new Claim(ClaimTypes.Role, role),
-                new Claim(ClaimTypes.Role, role.ToLower()),
-                new Claim(ClaimTypes.Role, char.ToUpper(role[0]) + role.Substring(1).ToLower())
+                new Claim(ClaimTypes.Email, email)
             };
+
+            var effectiveRoles = new List<string> { role };
+            if (companyId.HasValue && string.Equals(role, "CANDIDATE", StringComparison.OrdinalIgnoreCase))
+                effectiveRoles.Add("EMPLOYER");
+
+            foreach (var effectiveRole in effectiveRoles.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                claims.Add(new Claim(ClaimTypes.Role, effectiveRole));
+                claims.Add(new Claim(ClaimTypes.Role, effectiveRole.ToLowerInvariant()));
+                claims.Add(new Claim(ClaimTypes.Role, char.ToUpperInvariant(effectiveRole[0]) + effectiveRole.Substring(1).ToLowerInvariant()));
+            }
 
             if (companyId.HasValue)
             {
@@ -270,7 +301,13 @@ namespace RMS.Web.Controllers
             var user = _unitOfWork.Users.GetAll().FirstOrDefault(u => u.Email.ToLower() == email.Trim().ToLower());
             if (user != null && string.Equals(user.Role, "EMPLOYER", StringComparison.OrdinalIgnoreCase))
             {
-                ViewBag.Success = "Xác thực email thành công! Hồ sơ Doanh nghiệp của bạn đang được Ban Quản trị kiểm duyệt. Bạn sẽ có thể đăng nhập sau khi hồ sơ được phê duyệt.";
+                var member = _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.UserId == user.Id);
+                var company = member != null ? _unitOfWork.Companies.GetById(member.CompanyId) : null;
+                ViewBag.Step = "EmployerPendingSuccess";
+                ViewBag.Email = email;
+                ViewBag.Role = "Employer";
+                ViewBag.CompanyName = company?.CompanyName ?? "Quý Doanh nghiệp";
+                return View("Register");
             }
             else
             {

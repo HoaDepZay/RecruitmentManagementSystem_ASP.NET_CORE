@@ -143,13 +143,31 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <!-- Left 8 cols: Attractive Jobs -->
         <div class="lg:col-span-9 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6">
-            <vc:section-header model="@(new RMS.Web.ViewComponents.SectionHeaderModel {
-                Title = "Việc làm hấp dẫn",
-                BadgeText = "Lương cao",
-                Subtitle = "Tổng hợp các vị trí thu nhập nổi bật từ doanh nghiệp lớn",
-                ViewAllUrl = "/Job",
-                ViewAllLabel = "Xem thêm"
-            })" />
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-[#00b14f] tracking-tight">Việc làm hấp dẫn</h2>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#009643] border border-emerald-200 text-[11px] font-bold">Lương cao</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">Tổng hợp các vị trí thu nhập nổi bật từ doanh nghiệp lớn</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <a href="/Job" class="text-xs sm:text-sm font-bold text-slate-700 hover:text-[#00b14f] transition underline-offset-4 hover:underline">
+                        Xem thêm
+                    </a>
+                    <div class="flex items-center gap-1.5">
+                        <button id="attr-prev-btn" type="button"
+                                class="w-8 h-8 rounded-full border border-slate-200 hover:border-[#00b14f] hover:text-[#00b14f] disabled:opacity-40 flex items-center justify-center transition">
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        </button>
+                        <span id="attr-page-indicator" class="text-xs font-bold text-slate-500 px-1.5 min-w-[72px] text-center">1 / 1 trang</span>
+                        <button id="attr-next-btn" type="button"
+                                class="w-8 h-8 rounded-full border border-slate-200 hover:border-[#00b14f] hover:text-[#00b14f] disabled:opacity-40 flex items-center justify-center transition">
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
 
             <!-- Category Tabs -->
             <div class="flex flex-wrap items-center gap-2 pb-3 mb-4 border-b border-slate-100">
@@ -164,7 +182,7 @@
                 }
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
                 @foreach (var job in Model.AttractiveJobs)
                 {
                     <div data-attr-card data-cats="@string.Join(",", job.CategoryIds)">

@@ -68,6 +68,7 @@ namespace RMS.Web.Controllers
             var viewModel = new CreateJobAlertViewModel
             {
                 Categories = GetCategorySelectItems(),
+                SubCategories = _unitOfWork.SubCategories.GetAll().OrderBy(s => s.CategoryId).ThenBy(s => s.Name).ToList(),
                 Locations = GetLocationSelectItems()
             };
 
@@ -85,6 +86,7 @@ namespace RMS.Web.Controllers
             if (!ModelState.IsValid)
             {
                 model.Categories = GetCategorySelectItems();
+                model.SubCategories = _unitOfWork.SubCategories.GetAll().OrderBy(s => s.CategoryId).ThenBy(s => s.Name).ToList();
                 model.Locations = GetLocationSelectItems();
                 return View(model);
             }
@@ -94,6 +96,7 @@ namespace RMS.Web.Controllers
                 AlertName = model.AlertName,
                 Keywords = model.Keywords,
                 CategoryId = model.CategoryId,
+                SubCategoryId = model.SubCategoryId,
                 LocationId = model.LocationId,
                 SalaryMin = model.SalaryMin,
                 SalaryMax = model.SalaryMax,
@@ -106,6 +109,7 @@ namespace RMS.Web.Controllers
             {
                 ModelState.AddModelError("", result.Message);
                 model.Categories = GetCategorySelectItems();
+                model.SubCategories = _unitOfWork.SubCategories.GetAll().OrderBy(s => s.CategoryId).ThenBy(s => s.Name).ToList();
                 model.Locations = GetLocationSelectItems();
                 return View(model);
             }

@@ -22,6 +22,8 @@ namespace RMS.Web.ViewComponents
         public DateTime Deadline { get; set; }
         public bool IsSaved { get; set; }
         public bool IsHot { get; set; }
+        public string BadgeText { get; set; }
+        public string BadgeColor { get; set; }
         /// <summary>"compact" (dùng cho Grid 2-3 cột trên Home) hoặc "detailed" (dùng cho danh sách tìm việc).</summary>
         public string Variant { get; set; } = "detailed";
     }

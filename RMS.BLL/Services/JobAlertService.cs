@@ -50,6 +50,13 @@ namespace RMS.BLL.Services
                     categoryName = cat?.Name;
                 }
 
+                string subCategoryName = null;
+                if (a.SubCategoryId.HasValue)
+                {
+                    var sub = _unitOfWork.SubCategories.GetById(a.SubCategoryId.Value);
+                    subCategoryName = sub?.Name;
+                }
+
                 string locationName = null;
                 if (a.LocationId.HasValue)
                 {
@@ -65,6 +72,8 @@ namespace RMS.BLL.Services
                     Keywords = a.Keywords,
                     CategoryId = a.CategoryId,
                     CategoryName = categoryName,
+                    SubCategoryId = a.SubCategoryId,
+                    SubCategoryName = subCategoryName,
                     LocationId = a.LocationId,
                     LocationName = locationName,
                     SalaryMin = a.SalaryMin,
@@ -92,6 +101,8 @@ namespace RMS.BLL.Services
             var jobIds = jobs.Select(j => j.Id).ToList();
             var jobCategories = _unitOfWork.JobCategories.GetAll()
                 .Where(jc => jobIds.Contains(jc.JobId)).ToList();
+            var jobSubCategories = _unitOfWork.JobSubCategories.GetAll()
+                .Where(jsc => jobIds.Contains(jsc.JobId)).ToList();
             var jobLocations = _unitOfWork.JobLocations.GetAll()
                 .Where(jl => jobIds.Contains(jl.JobId)).ToList();
             var companies = _unitOfWork.Companies.GetAll().ToDictionary(c => c.Id);
@@ -104,7 +115,8 @@ namespace RMS.BLL.Services
                     job,
                     alert,
                     jobCategories.Where(jc => jc.JobId == job.Id).Select(jc => jc.CategoryId).ToList(),
-                    jobLocations.Where(jl => jl.JobId == job.Id).Select(jl => jl.LocationId).ToList()))
+                    jobLocations.Where(jl => jl.JobId == job.Id).Select(jl => jl.LocationId).ToList(),
+                    jobSubCategories.Where(jsc => jsc.JobId == job.Id).Select(jsc => jsc.SubCategoryId).ToList()))
                 .OrderByDescending(job => job.CreatedAt)
                 .Select(job =>
                 {
@@ -182,6 +194,7 @@ namespace RMS.BLL.Services
             bool hasAtLeastOneCriteria =
                 !string.IsNullOrWhiteSpace(dto.Keywords) ||
                 dto.CategoryId.HasValue ||
+                dto.SubCategoryId.HasValue ||
                 dto.LocationId.HasValue ||
                 dto.SalaryMin.HasValue ||
                 dto.SalaryMax.HasValue ||
@@ -213,6 +226,7 @@ namespace RMS.BLL.Services
                 AlertName = dto.AlertName.Trim(),
                 Keywords = dto.Keywords?.Trim(),
                 CategoryId = dto.CategoryId,
+                SubCategoryId = dto.SubCategoryId,
                 LocationId = dto.LocationId,
                 SalaryMin = dto.SalaryMin,
                 SalaryMax = dto.SalaryMax,
@@ -293,6 +307,11 @@ namespace RMS.BLL.Services
                 .Select(jc => jc.CategoryId)
                 .ToList();
 
+            var jobSubCategoryIds = _unitOfWork.JobSubCategories.GetAll()
+                .Where(jsc => jsc.JobId == jobId)
+                .Select(jsc => jsc.SubCategoryId)
+                .ToList();
+
             var jobLocationIds = _unitOfWork.JobLocations.GetAll()
                 .Where(jl => jl.JobId == jobId)
                 .Select(jl => jl.LocationId)
@@ -307,7 +326,7 @@ namespace RMS.BLL.Services
 
             foreach (var alert in activeAlerts)
             {
-                if (!MatchesAlert(job, alert, jobCategoryIds, jobLocationIds)) continue;
+                if (!MatchesAlert(job, alert, jobCategoryIds, jobLocationIds, jobSubCategoryIds)) continue;
 
                 // Lấy UserId của ứng viên để gửi notification
                 var candidate = _unitOfWork.Candidates.GetById(alert.CandidateId);
@@ -383,6 +402,11 @@ namespace RMS.BLL.Services
                 .GroupBy(jc => jc.JobId)
                 .ToDictionary(g => g.Key, g => g.Select(x => x.CategoryId).ToList());
 
+            var allJobSubCategories = _unitOfWork.JobSubCategories.GetAll()
+                .Where(jsc => newJobIds.Contains(jsc.JobId))
+                .GroupBy(jsc => jsc.JobId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.SubCategoryId).ToList());
+
             var allJobLocations = _unitOfWork.JobLocations.GetAll()
                 .Where(jl => newJobIds.Contains(jl.JobId))
                 .GroupBy(jl => jl.JobId)
@@ -399,9 +423,10 @@ namespace RMS.BLL.Services
                 foreach (var job in newJobs)
                 {
                     var catIds = allJobCategories.ContainsKey(job.Id) ? allJobCategories[job.Id] : new List<int>();
+                    var subCatIds = allJobSubCategories.ContainsKey(job.Id) ? allJobSubCategories[job.Id] : new List<int>();
                     var locIds = allJobLocations.ContainsKey(job.Id) ? allJobLocations[job.Id] : new List<int>();
 
-                    if (!MatchesAlert(job, alert, catIds, locIds)) continue;
+                    if (!MatchesAlert(job, alert, catIds, locIds, subCatIds)) continue;
 
                     if (!matchedByCandidate.ContainsKey(alert.CandidateId))
                     {
@@ -490,7 +515,8 @@ namespace RMS.BLL.Services
             Job job,
             CandidateJobAlert alert,
             List<int> jobCategoryIds,
-            List<int> jobLocationIds)
+            List<int> jobLocationIds,
+            List<int> jobSubCategoryIds = null)
         {
             // Match Keywords (tách theo dấu phẩy/chấm phẩy, chỉ cần khớp 1 từ khóa trong Title hoặc JobDescription)
             if (!string.IsNullOrWhiteSpace(alert.Keywords))
@@ -512,6 +538,12 @@ namespace RMS.BLL.Services
             if (alert.CategoryId.HasValue)
             {
                 if (!jobCategoryIds.Contains(alert.CategoryId.Value)) return false;
+            }
+
+            // Match SubCategory
+            if (alert.SubCategoryId.HasValue)
+            {
+                if (jobSubCategoryIds == null || !jobSubCategoryIds.Contains(alert.SubCategoryId.Value)) return false;
             }
 
             // Match Location

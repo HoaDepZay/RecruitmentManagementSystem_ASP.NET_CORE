@@ -10,6 +10,7 @@ using RMS.BLL.Services;
 using RMS.Core.Entities;
 using RMS.Core.Interfaces;
 using RMS.Web.Areas.Employer.ViewModels;
+using RMS.Web.Helpers;
 
 namespace RMS.Web.Areas.Employer.Controllers
 {
@@ -27,7 +28,7 @@ namespace RMS.Web.Areas.Employer.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(int? jobId = null, string status = null)
+        public async Task<IActionResult> Index(int? jobId = null, string status = null, int page = 1)
         {
             var (userId, companyId, currentRole) = GetUserCompanyContext();
             if (companyId == 0)
@@ -69,7 +70,10 @@ namespace RMS.Web.Areas.Employer.Controllers
             ViewBag.InterviewCount = applications.Count(a => a.Status == "INTERVIEW");
             ViewBag.RejectedCount = applications.Count(a => a.Status == "REJECTED");
 
-            return View("Index", applications);
+            var (pagedApplications, pagination) = PaginationHelper.Paginate(applications, page, 12, "blue");
+            ViewBag.Pagination = pagination;
+
+            return View("Index", pagedApplications);
         }
 
         [HttpGet]

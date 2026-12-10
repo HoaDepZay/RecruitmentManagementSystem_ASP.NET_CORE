@@ -98,6 +98,36 @@
     </div>
 </div>
 
+<!-- MODAL 4: XÁC NHẬN TỰ RỜI CÔNG TY -->
+<div x-show="showLeaveCompanyModal"
+     x-transition.opacity
+     class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+     style="display: none;">
+    <div @@click.away="showLeaveCompanyModal = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
+        <div class="flex items-center gap-3 mb-4">
+            <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0">
+                <i data-lucide="log-out" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-bold text-slate-800">Rời công ty?</h3>
+                <p class="text-xs text-slate-500">Quyền truy cập không gian tuyển dụng sẽ bị thu hồi.</p>
+            </div>
+        </div>
+        <p class="text-sm text-slate-600 mb-6">
+            Bạn sẽ không còn quản lý công việc và ứng viên của công ty. Nếu đây là thành viên ADMIN cuối cùng, hãy chuyển quyền ADMIN trước khi rời.
+            Tài khoản và hồ sơ ứng viên của bạn vẫn được giữ lại.
+        </p>
+        <form action="/Employer/Member/Leave" method="post" class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+            @Html.AntiForgeryToken()
+            <button type="button" @@click="showLeaveCompanyModal = false" class="px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Ở lại</button>
+            <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold rounded-xl shadow-xs transition">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+                <span>Xác nhận rời công ty</span>
+            </button>
+        </form>
+    </div>
+</div>
+
 <!-- MODAL 2: CẬP NHẬT VAI TRÒ THÀNH VIÊN -->
 <div x-show="showEditRoleModal"
      class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"

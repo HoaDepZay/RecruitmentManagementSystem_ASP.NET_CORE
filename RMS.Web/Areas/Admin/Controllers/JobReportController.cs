@@ -7,6 +7,7 @@ using RMS.BLL.Services;
 using RMS.Core.Entities;
 using RMS.Core.Interfaces;
 using RMS.Web.Areas.Admin.Models;
+using RMS.Web.Helpers;
 
 namespace RMS.Web.Areas.Admin.Controllers
 {
@@ -38,7 +39,7 @@ namespace RMS.Web.Areas.Admin.Controllers
         }
 
         [HttpGet]
-        public IActionResult Index(string status = "PENDING", string q = "")
+        public IActionResult Index(string status = "PENDING", string q = "", int page = 1)
         {
             var allReports = _unitOfWork.JobReports.GetAll().ToList();
             var allJobs = _unitOfWork.Jobs.GetAll().ToList();
@@ -97,10 +98,12 @@ namespace RMS.Web.Areas.Admin.Controllers
 
             // Order by CreatedAt DESC
             items = items.OrderByDescending(i => i.CreatedAt).ToList();
+            var (pagedItems, pagination) = PaginationHelper.Paginate(items, page, 12, "indigo");
+            ViewBag.Pagination = pagination;
 
             var viewModel = new JobReportIndexViewModel
             {
-                Reports = items,
+                Reports = pagedItems,
                 PendingCount = pendingCount,
                 ResolvedCount = resolvedCount,
                 DismissedCount = dismissedCount,

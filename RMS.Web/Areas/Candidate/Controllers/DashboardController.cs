@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using RMS.BLL.Services;
 using RMS.Core.Entities;
 using RMS.Core.Interfaces;
+using RMS.Web.Helpers;
 
 namespace RMS.Web.Areas.Candidate.Controllers
 {
@@ -75,13 +76,16 @@ namespace RMS.Web.Areas.Candidate.Controllers
             return View();
         }
 
-        public async Task<IActionResult> AppliedJobs()
+        public async Task<IActionResult> AppliedJobs(int page = 1)
         {
             var userId = GetCurrentUserId();
             if (userId == 0) return Redirect("/Auth/Login");
 
             var applications = await _applicationService.GetCandidateApplicationsAsync(userId);
-            return View(applications);
+            var (pagedApps, pagination) = PaginationHelper.Paginate(applications, page, 12, "blue");
+            ViewBag.TotalCount = applications.Count;
+            ViewBag.Pagination = pagination;
+            return View(pagedApps);
         }
 
         public async Task<IActionResult> InterviewInvitation(int id)
@@ -95,16 +99,17 @@ namespace RMS.Web.Areas.Candidate.Controllers
             return View(invitation);
         }
 
-        public IActionResult SavedJobs()
+        public IActionResult SavedJobs(int page = 1)
         {
             var candidate = GetCurrentCandidate();
             if (candidate == null) return Redirect("/Auth/Login");
 
-            var saved = _unitOfWork.SavedJobs.GetAll()
+            var savedAll = _unitOfWork.SavedJobs.GetAll()
                 .Where(s => s.CandidateId == candidate.Id)
                 .OrderByDescending(s => s.CreatedAt)
                 .ToList();
 
+            var (saved, pagination) = PaginationHelper.Paginate(savedAll, page, 12, "blue");
             var jobIds = saved.Select(s => s.JobId).ToList();
             var jobs = _unitOfWork.Jobs.GetAll()
                 .Where(j => jobIds.Contains(j.Id) && !j.IsDeleted)
@@ -125,6 +130,8 @@ namespace RMS.Web.Areas.Candidate.Controllers
             ViewBag.Companies = companies;
             ViewBag.JobLocations = jobLocations;
             ViewBag.Locations = locations;
+            ViewBag.TotalCount = savedAll.Count;
+            ViewBag.Pagination = pagination;
 
             return View();
         }
@@ -148,16 +155,17 @@ namespace RMS.Web.Areas.Candidate.Controllers
             return Json(new { success = false, message = "Tin không nằm trong danh sách đã lưu." });
         }
 
-        public IActionResult FollowedCompanies()
+        public IActionResult FollowedCompanies(int page = 1)
         {
             var candidate = GetCurrentCandidate();
             if (candidate == null) return Redirect("/Auth/Login");
 
-            var followed = _unitOfWork.CandidateFollowedCompanies.GetAll()
+            var followedAll = _unitOfWork.CandidateFollowedCompanies.GetAll()
                 .Where(f => f.CandidateId == candidate.Id)
                 .OrderByDescending(f => f.FollowedAt)
                 .ToList();
 
+            var (followed, pagination) = PaginationHelper.Paginate(followedAll, page, 12, "blue");
             var companyIds = followed.Select(f => f.CompanyId).ToList();
             var companies = _unitOfWork.Companies.GetAll()
                 .Where(c => companyIds.Contains(c.Id) && !c.IsDeleted)
@@ -172,6 +180,8 @@ namespace RMS.Web.Areas.Candidate.Controllers
             ViewBag.Followed = followed;
             ViewBag.Companies = companies;
             ViewBag.ActiveJobs = activeJobs;
+            ViewBag.TotalCount = followedAll.Count;
+            ViewBag.Pagination = pagination;
 
             return View();
         }

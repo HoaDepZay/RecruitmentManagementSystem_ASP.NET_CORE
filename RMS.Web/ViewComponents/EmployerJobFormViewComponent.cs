@@ -25,9 +25,11 @@ namespace RMS.Web.ViewComponents
         public string WorkWard { get; set; }
         public string CustomCategoryName { get; set; }
         public List<int> CategoryIds { get; set; } = new();
+        public List<int> SubCategoryIds { get; set; } = new();
         public List<int> LocationIds { get; set; } = new();
 
         public List<Category> Categories { get; set; } = new();
+        public List<SubCategory> SubCategories { get; set; } = new();
         public List<Location> Locations { get; set; } = new();
         public List<Level> Levels { get; set; } = new();
     }

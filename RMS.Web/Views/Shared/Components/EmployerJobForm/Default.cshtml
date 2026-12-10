@@ -2,6 +2,7 @@
 @using RMS.Web.ViewModels
 @{
     var categories = Model.Categories ?? new List<RMS.Core.Entities.Category>();
+    var subCategories = Model.SubCategories ?? new List<RMS.Core.Entities.SubCategory>();
     var levels = Model.Levels ?? new List<RMS.Core.Entities.Level>();
     var actionUrl = Model.IsEdit ? "/Employer/Job/Edit" : "/Employer/Job/Create";
     var pageTitle = Model.IsEdit ? "Chỉnh Sửa Tin Tuyển Dụng" : "Đăng Tin Tuyển Dụng Mới";
@@ -195,15 +196,31 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Ngành nghề tuyển dụng</label>
-                        <div class="space-y-2 max-h-56 overflow-y-auto p-3.5 border border-slate-200 rounded-xl bg-slate-50/50">
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Ngành nghề &amp; Chuyên môn con (Sub-categories)</label>
+                        <div class="space-y-3 max-h-72 overflow-y-auto p-3.5 border border-slate-200 rounded-xl bg-slate-50/50">
                             @foreach (var cat in categories)
                             {
                                 var isChecked = Model.CategoryIds != null && Model.CategoryIds.Contains(cat.Id);
-                                <label class="flex items-center gap-2.5 text-sm text-slate-700 hover:text-blue-600 cursor-pointer">
-                                    <input type="checkbox" name="CategoryIds" value="@cat.Id" checked="@isChecked" class="w-4 h-4 text-blue-600 rounded" />
-                                    <span>@cat.Name</span>
-                                </label>
+                                var catSubs = subCategories.Where(s => s.CategoryId == cat.Id).ToList();
+                                <div class="space-y-1.5 pb-2 border-b border-slate-200/60 last:border-b-0 last:pb-0">
+                                    <label class="flex items-center gap-2.5 text-sm font-bold text-slate-800 hover:text-blue-600 cursor-pointer">
+                                        <input type="checkbox" name="CategoryIds" value="@cat.Id" checked="@isChecked" class="w-4 h-4 text-blue-600 rounded" />
+                                        <span>@cat.Name</span>
+                                    </label>
+                                    @if (catSubs.Any())
+                                    {
+                                        <div class="pl-6 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                            @foreach (var sub in catSubs)
+                                            {
+                                                var isSubChecked = Model.SubCategoryIds != null && Model.SubCategoryIds.Contains(sub.Id);
+                                                <label class="flex items-center gap-2 text-xs text-slate-600 hover:text-blue-600 cursor-pointer">
+                                                    <input type="checkbox" name="SubCategoryIds" value="@sub.Id" checked="@isSubChecked" class="w-3.5 h-3.5 text-blue-600 rounded" />
+                                                    <span class="truncate" title="@sub.Name">@sub.Name</span>
+                                                </label>
+                                            }
+                                        </div>
+                                    }
+                                </div>
                             }
                             <div class="pt-2 mt-2 border-t border-slate-200">
                                 <label class="flex items-center gap-2.5 text-sm font-bold text-primary cursor-pointer">

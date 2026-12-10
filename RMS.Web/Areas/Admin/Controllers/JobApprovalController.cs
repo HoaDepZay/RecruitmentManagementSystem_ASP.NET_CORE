@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RMS.Core.Entities;
 using RMS.Core.Interfaces;
+using RMS.Web.Helpers;
 
 namespace RMS.Web.Areas.Admin.Controllers
 {
@@ -19,7 +20,7 @@ namespace RMS.Web.Areas.Admin.Controllers
         }
 
         [HttpGet]
-        public IActionResult Index(string status = null, string search = null)
+        public IActionResult Index(string status = null, string search = null, int page = 1)
         {
             var jobs = _unitOfWork.Jobs.GetAll().Where(j => !j.IsDeleted).ToList();
 
@@ -40,13 +41,34 @@ namespace RMS.Web.Areas.Admin.Controllers
             }
 
             jobs = jobs.OrderByDescending(j => j.CreatedAt).ToList();
+            var (pagedJobs, pagination) = PaginationHelper.Paginate(jobs, page, 12, "indigo");
 
             ViewBag.Companies = companies;
             ViewBag.CurrentStatus = status;
             ViewBag.Search = search;
             ViewBag.TotalCount = jobs.Count;
+            ViewBag.Pagination = pagination;
 
-            return View(jobs);
+            return View(pagedJobs);
+        }
+
+        [HttpGet]
+        public IActionResult Detail(int id)
+        {
+            var job = _unitOfWork.Jobs.GetById(id);
+            if (job == null || job.IsDeleted)
+            {
+                TempData["Error"] = "Tin tuyển dụng không tồn tại.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var company = _unitOfWork.Companies.GetById(job.CompanyId);
+            var catIds = _unitOfWork.JobCategories.GetAll().Where(jc => jc.JobId == id).Select(jc => jc.CategoryId).ToList();
+            var catNames = _unitOfWork.Categories.GetAll().Where(c => catIds.Contains(c.Id)).Select(c => c.Name).ToList();
+
+            ViewBag.Company = company;
+            ViewBag.CategoryName = catNames.Any() ? string.Join(", ", catNames) : "Chưa phân loại";
+            return View(job);
         }
 
         [HttpPost]

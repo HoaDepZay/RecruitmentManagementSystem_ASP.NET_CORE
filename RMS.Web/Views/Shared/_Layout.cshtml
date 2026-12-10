@@ -131,7 +131,8 @@
                     string pubAvatar = null;
                     if (uid > 0)
                     {
-                        if (User.IsInRole("EMPLOYER") || User.IsInRole("Employer"))
+                        if ((User.IsInRole("EMPLOYER") || User.IsInRole("Employer")) &&
+                            !(User.IsInRole("CANDIDATE") || User.IsInRole("Candidate")))
                         {
                             var mem = UnitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.UserId == uid);
                             if (mem != null)

@@ -234,17 +234,37 @@
                         })" />
                     </div>
 
-                    <!-- Ngành nghề mong muốn (Dropdown Component) -->
-                    <div>
-                        <vc:dropdown model="@(new DropdownViewModel {
-                            Name = "DesiredCategoryId",
-                            Label = "Ngành nghề mong muốn",
-                            Placeholder = "-- Chọn ngành nghề mong muốn --",
-                            SelectedValue = Model.DesiredCategoryId?.ToString() ?? "",
-                            Searchable = true,
-                            Items = new[] { new DropdownItemViewModel { Value = "", Text = "-- Chọn ngành nghề mong muốn --" } }
-                                .Concat(Model.Categories.Select(c => new DropdownItemViewModel { Value = c.Id.ToString(), Text = c.Name })).ToList()
-                        })" />
+                    <!-- Ngành nghề & Chuyên môn mong muốn (Dropdown Component) -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <vc:dropdown model="@(new DropdownViewModel {
+                                Name = "DesiredCategoryId",
+                                Label = "Ngành nghề mong muốn",
+                                Placeholder = "-- Chọn ngành nghề mong muốn --",
+                                SelectedValue = Model.DesiredCategoryId?.ToString() ?? "",
+                                Searchable = true,
+                                Items = new[] { new DropdownItemViewModel { Value = "", Text = "-- Chọn ngành nghề mong muốn --" } }
+                                    .Concat(Model.Categories.Select(c => new DropdownItemViewModel { Value = c.Id.ToString(), Text = c.Name })).ToList()
+                            })" />
+                        </div>
+                        <div>
+                            @{
+                                var catMap = Model.Categories.ToDictionary(c => c.Id, c => c.Name);
+                            }
+                            <vc:dropdown model="@(new DropdownViewModel {
+                                Name = "DesiredSubCategoryId",
+                                Label = "Chuyên môn con (Sub-category)",
+                                Placeholder = "-- Chọn chuyên môn con --",
+                                SelectedValue = Model.DesiredSubCategoryId?.ToString() ?? "",
+                                Searchable = true,
+                                Items = new[] { new DropdownItemViewModel { Value = "", Text = "-- Chọn chuyên môn con --" } }
+                                    .Concat(Model.SubCategories.Select(sc => new DropdownItemViewModel {
+                                        Value = sc.Id.ToString(),
+                                        Text = sc.Name,
+                                        Subtext = catMap.ContainsKey(sc.CategoryId) ? catMap[sc.CategoryId] : ""
+                                    })).ToList()
+                            })" />
+                        </div>
                     </div>
 
                     <!-- Bộ địa chỉ mới Việt Nam: Cấp 1 (Tỉnh/Thành phố) -->

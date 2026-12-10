@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using RMS.BLL.DTOs;
 using RMS.BLL.Services;
 using RMS.Core.Interfaces;
+using RMS.Web.Helpers;
 
 namespace RMS.Web.Areas.Employer.Controllers
 {
@@ -16,17 +17,26 @@ namespace RMS.Web.Areas.Employer.Controllers
     {
         private readonly IJobService _jobService;
         private readonly IApplicationService _applicationService;
+        private readonly ISubscriptionService _subscriptionService;
+        private readonly ICurationService _curationService;
         private readonly IUnitOfWork _unitOfWork;
 
-        public JobController(IJobService jobService, IApplicationService applicationService, IUnitOfWork unitOfWork)
+        public JobController(
+            IJobService jobService,
+            IApplicationService applicationService,
+            ISubscriptionService subscriptionService,
+            ICurationService curationService,
+            IUnitOfWork unitOfWork)
         {
             _jobService = jobService;
             _applicationService = applicationService;
+            _subscriptionService = subscriptionService;
+            _curationService = curationService;
             _unitOfWork = unitOfWork;
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string status = null)
+        public async Task<IActionResult> Index(string status = null, int page = 1)
         {
             var (userId, companyId, currentRole) = GetUserCompanyContext();
             if (companyId == 0)
@@ -40,6 +50,8 @@ namespace RMS.Web.Areas.Employer.Controllers
                 ? allJobs
                 : allJobs.Where(j => j.Status.Equals(status, StringComparison.OrdinalIgnoreCase)).ToList();
 
+            var (pagedJobs, pagination) = PaginationHelper.Paginate(jobs, page, 12, "blue");
+
             var company = _unitOfWork.Companies.GetById(companyId);
             ViewBag.CompanyStatus = company?.Status ?? "PENDING";
             ViewBag.CurrentRole = currentRole;
@@ -48,8 +60,42 @@ namespace RMS.Web.Areas.Employer.Controllers
             ViewBag.PublishedCount = allJobs.Count(j => j.Status == "PUBLISHED");
             ViewBag.ClosedCount = allJobs.Count(j => j.Status == "CLOSED");
             ViewBag.ExpiredCount = allJobs.Count(j => j.Status == "EXPIRED");
+            ViewBag.Pagination = pagination;
+            var activeSub = _subscriptionService.GetActiveSubscription(companyId);
+            ViewBag.RemainingBoosts = activeSub?.RemainingBoosts ?? 0;
+            ViewBag.BoostedJobIds = _curationService.GetEffectiveJobPlacementsBySection("SEARCH_JOB_TOP").Keys.ToHashSet();
 
-            return View(jobs);
+            return View(pagedJobs);
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Detail(int id)
+        {
+            var (_, companyId, currentRole) = GetUserCompanyContext();
+            if (companyId == 0)
+            {
+                TempData["Error"] = "Tài khoản của bạn chưa được liên kết với bất kỳ công ty nào.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var allJobs = await _jobService.GetEmployerJobsAsync(companyId, null);
+            var jobSummary = allJobs.FirstOrDefault(j => j.Id == id);
+            var jobDetail = await _jobService.GetJobDetailForEditAsync(id, companyId);
+            if (jobSummary == null || jobDetail == null)
+            {
+                TempData["Error"] = "Không tìm thấy tin tuyển dụng hoặc bạn không có quyền truy cập.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var activeSub = _subscriptionService.GetActiveSubscription(companyId);
+            var boostedIds = _curationService.GetEffectiveJobPlacementsBySection("SEARCH_JOB_TOP").Keys.ToHashSet();
+
+            ViewBag.JobDetail = jobDetail;
+            ViewBag.CurrentRole = currentRole;
+            ViewBag.RemainingBoosts = activeSub?.RemainingBoosts ?? 0;
+            ViewBag.IsBoosted = boostedIds.Contains(id);
+
+            return View(jobSummary);
         }
 
         [HttpGet]
@@ -151,6 +197,7 @@ namespace RMS.Web.Areas.Employer.Controllers
                 WorkProvince = job.WorkProvince,
                 WorkWard = job.WorkWard,
                 CategoryIds = job.CategoryIds,
+                SubCategoryIds = job.SubCategoryIds,
                 LocationIds = job.LocationIds
             };
 
@@ -177,6 +224,24 @@ namespace RMS.Web.Areas.Employer.Controllers
             }
 
             TempData["Success"] = result.Message;
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult BoostJob(int jobId)
+        {
+            var (userId, companyId, _) = GetUserCompanyContext();
+            if (companyId == 0)
+            {
+                TempData["Error"] = "Không tìm thấy thông tin doanh nghiệp.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var res = _subscriptionService.BoostJob(companyId, jobId, userId);
+            if (res.Success) TempData["Success"] = res.Message;
+            else TempData["Error"] = res.Message;
+
             return RedirectToAction(nameof(Index));
         }
 
@@ -209,7 +274,7 @@ namespace RMS.Web.Areas.Employer.Controllers
         // ==========================================
 
         [HttpGet]
-        public async Task<IActionResult> Candidates(int id, string status = null)
+        public async Task<IActionResult> Candidates(int id, string status = null, int page = 1)
         {
             var (userId, companyId, currentRole) = GetUserCompanyContext();
             var job = _unitOfWork.Jobs.GetById(id);
@@ -220,12 +285,14 @@ namespace RMS.Web.Areas.Employer.Controllers
             }
 
             var candidates = await _applicationService.GetJobApplicationsAsync(id, companyId, status);
+            var (pagedCandidates, pagination) = PaginationHelper.Paginate(candidates, page, 12, "blue");
 
             ViewBag.Job = job;
             ViewBag.CurrentRole = currentRole;
             ViewBag.CurrentStatus = status;
+            ViewBag.Pagination = pagination;
 
-            return View(candidates);
+            return View(pagedCandidates);
         }
 
         [HttpGet]
@@ -254,6 +321,7 @@ namespace RMS.Web.Areas.Employer.Controllers
         private void PopulateDropdowns()
         {
             ViewBag.Categories = _unitOfWork.Categories.GetAll().ToList();
+            ViewBag.SubCategories = _unitOfWork.SubCategories.GetAll().OrderBy(s => s.CategoryId).ThenBy(s => s.Id).ToList();
             ViewBag.Locations = _unitOfWork.Locations.GetAll().ToList();
             ViewBag.Levels = _unitOfWork.Levels.GetAll().ToList();
         }

@@ -92,7 +92,6 @@
                             <th class="p-4">Liên hệ</th>
                             <th class="p-4">Thời gian nộp</th>
                             <th class="p-4">Trạng thái</th>
-                            <th class="p-4 text-right">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 font-medium text-slate-700">
@@ -102,15 +101,16 @@
                             var safeEmail = (item.CandidateEmail ?? "").Replace("'", "\\'");
                             var safeJob = (item.JobTitle ?? "").Replace("'", "\\'");
 
-                            <tr class="hover:bg-slate-50/60 transition"
+                            <tr onclick="window.location='/Employer/Application/CandidateDetail/@item.Id'"
+                                class="cursor-pointer hover:bg-blue-50/40 transition group"
                                 x-show="matches('@safeName', '@safeEmail', '@safeJob', '@item.Status')">
                                 <td class="p-4">
-                                    <a href="/Employer/Application/CandidateDetail/@item.Id" class="font-bold text-slate-900 hover:text-primary transition block">
+                                    <span class="font-bold text-slate-900 group-hover:text-primary transition block">
                                         @item.CandidateName
-                                    </a>
+                                    </span>
                                 </td>
                                 <td class="p-4">
-                                    <a href="/Employer/Job/Candidates/@item.JobId" class="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline">
+                                    <a href="/Employer/Job/Candidates/@item.JobId" onclick="event.stopPropagation()" class="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline">
                                         <i data-lucide="briefcase" class="w-3.5 h-3.5 flex-shrink-0"></i>
                                         <span>@item.JobTitle</span>
                                     </a>
@@ -140,12 +140,6 @@
                                         <span class="bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-1 rounded-lg text-xs font-bold">Từ chối</span>
                                     }
                                 </td>
-                                <td class="p-4 text-right">
-                                    <a href="/Employer/Application/CandidateDetail/@item.Id" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-50 hover:bg-primary text-primary hover:text-white rounded-xl text-xs font-bold transition">
-                                        <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
-                                        <span>Xem hồ sơ chi tiết</span>
-                                    </a>
-                                </td>
                             </tr>
                         }
                     </tbody>
@@ -153,4 +147,5 @@
             </div>
         }
     </div>
+    <vc:pagination model="@(ViewBag.Pagination as RMS.Web.Models.PaginationViewModel)" />
 </div>

@@ -1,0 +1,102 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using RMS.BLL.DTOs;
+using RMS.BLL.Services;
+using RMS.Web.Helpers;
+
+namespace RMS.Web.Areas.Admin.Controllers
+{
+    [Area("Admin")]
+    [Authorize(Roles = "ADMIN,Admin")]
+    public class SubCategoryController : Controller
+    {
+        private readonly ICategoryService _categoryService;
+
+        public SubCategoryController(ICategoryService categoryService)
+        {
+            _categoryService = categoryService;
+        }
+
+        [HttpGet]
+        public IActionResult Index(int? categoryId = null, string search = null, int page = 1)
+        {
+            return RedirectToAction("Index", "Category", new { area = "Admin", tab = "subcategories", categoryId, search, page });
+        }
+
+        [HttpGet]
+        public IActionResult Create(int? categoryId = null)
+        {
+            ViewBag.Categories = _categoryService.GetAllCategories();
+            return View(new SaveSubCategoryDto { CategoryId = categoryId ?? 0 });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Create(SaveSubCategoryDto dto)
+        {
+            if (!ModelState.IsValid)
+            {
+                ViewBag.Categories = _categoryService.GetAllCategories();
+                return View(dto);
+            }
+
+            var res = _categoryService.CreateSubCategory(dto);
+            if (!res.Success)
+            {
+                TempData["Error"] = res.Message;
+                ViewBag.Categories = _categoryService.GetAllCategories();
+                return View(dto);
+            }
+
+            TempData["Success"] = res.Message;
+            return RedirectToAction(nameof(Index), new { categoryId = dto.CategoryId });
+        }
+
+        [HttpGet]
+        public IActionResult Edit(int id)
+        {
+            var dto = _categoryService.GetSubCategoryById(id);
+            if (dto == null)
+            {
+                TempData["Error"] = "Không tìm thấy Sub-category.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            ViewBag.Categories = _categoryService.GetAllCategories();
+            return View("Create", dto);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Edit(SaveSubCategoryDto dto)
+        {
+            if (!ModelState.IsValid)
+            {
+                ViewBag.Categories = _categoryService.GetAllCategories();
+                return View("Create", dto);
+            }
+
+            var res = _categoryService.UpdateSubCategory(dto);
+            if (!res.Success)
+            {
+                TempData["Error"] = res.Message;
+                ViewBag.Categories = _categoryService.GetAllCategories();
+                return View("Create", dto);
+            }
+
+            TempData["Success"] = res.Message;
+            return RedirectToAction(nameof(Index), new { categoryId = dto.CategoryId });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult Delete(int id)
+        {
+            var res = _categoryService.DeleteSubCategory(id);
+            if (res.Success) TempData["Success"] = res.Message;
+            else TempData["Error"] = res.Message;
+
+            return RedirectToAction(nameof(Index));
+        }
+    }
+}

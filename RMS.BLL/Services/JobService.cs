@@ -139,6 +139,7 @@ namespace RMS.BLL.Services
                 WorkProvince = job.WorkProvince,
                 WorkWard = job.WorkWard,
                 CategoryIds = catIds,
+                SubCategoryIds = _unitOfWork.JobSubCategories.GetAll().Where(jsc => jsc.JobId == job.Id).Select(jsc => jsc.SubCategoryId).ToList(),
                 LocationIds = locIds,
                 CreatedAt = job.CreatedAt
             };
@@ -246,6 +247,9 @@ namespace RMS.BLL.Services
                 _unitOfWork.JobCategories.Add(new JobCategory { JobId = job.Id, CategoryId = catId });
             }
 
+            // Add sub-categories
+            SyncJobSubCategories(job.Id, dto.SubCategoryIds);
+
             // Add locations (fallback to matching WorkProvince if LocationIds empty)
             var locIdsToAdd = ResolveLocationIds(dto.LocationIds, dto.WorkProvince);
             foreach (var locId in locIdsToAdd)
@@ -346,6 +350,9 @@ namespace RMS.BLL.Services
                 _unitOfWork.JobCategories.Add(new JobCategory { JobId = job.Id, CategoryId = catId });
             }
 
+            // Update sub-categories
+            SyncJobSubCategories(job.Id, dto.SubCategoryIds);
+
             // Update locations
             var existingLocs = _unitOfWork.JobLocations.GetAll().Where(jl => jl.JobId == job.Id).ToList();
             foreach (var l in existingLocs) _unitOfWork.JobLocations.Remove(l);
@@ -363,6 +370,18 @@ namespace RMS.BLL.Services
                 Success = true,
                 Message = "Cập nhật tin tuyển dụng thành công!"
             };
+        }
+
+        private void SyncJobSubCategories(int jobId, List<int> subCategoryIds)
+        {
+            var existingSubs = _unitOfWork.JobSubCategories.GetAll().Where(jsc => jsc.JobId == jobId).ToList();
+            foreach (var s in existingSubs) _unitOfWork.JobSubCategories.Remove(s);
+
+            if (subCategoryIds == null) return;
+            foreach (var subId in subCategoryIds.Distinct())
+            {
+                _unitOfWork.JobSubCategories.Add(new JobSubCategory { JobId = jobId, SubCategoryId = subId });
+            }
         }
 
         public async Task<ServiceResultDto> ChangeJobStatusAsync(int jobId, string newStatus, int companyId, int userId)
@@ -491,6 +510,15 @@ namespace RMS.BLL.Services
                 jobs = jobs.Where(j => matchingJobIds.Contains(j.Id)).ToList();
             }
 
+            if (filter.SubCategoryId.HasValue)
+            {
+                var matchingSubJobIds = _unitOfWork.JobSubCategories.GetAll()
+                    .Where(jsc => jsc.SubCategoryId == filter.SubCategoryId.Value)
+                    .Select(jsc => jsc.JobId)
+                    .ToHashSet();
+                jobs = jobs.Where(j => matchingSubJobIds.Contains(j.Id)).ToList();
+            }
+
             if (filter.LocationId.HasValue)
             {
                 var matchingJobIds = jobLocations
@@ -510,9 +538,25 @@ namespace RMS.BLL.Services
                 jobs = jobs.Where(j => j.JobType.Equals(filter.JobType, StringComparison.OrdinalIgnoreCase)).ToList();
             }
 
-            // Pagination
+            // Pagination with SEARCH_JOB_TOP priority ranking
+            var now = DateTime.Now;
+            var topSectionId = _unitOfWork.PlacementSections.GetAll()
+                .Where(s => s.Code == "SEARCH_JOB_TOP" && s.IsActive)
+                .Select(s => (int?)s.Id)
+                .FirstOrDefault();
+
+            var topPriorities = topSectionId.HasValue
+                ? _unitOfWork.JobPlacements.GetAll()
+                    .Where(p => p.SectionId == topSectionId.Value && p.IsActive && p.StartAt <= now && (!p.EndAt.HasValue || p.EndAt.Value >= now))
+                    .GroupBy(p => p.JobId)
+                    .ToDictionary(g => g.Key, g => g.Max(p => p.Priority))
+                : new Dictionary<int, int>();
+
+            filter.TotalCount = jobs.Count;
+            if (filter.Page < 1) filter.Page = 1;
             var pagedJobs = jobs
-                .OrderByDescending(j => j.CreatedAt)
+                .OrderByDescending(j => topPriorities.ContainsKey(j.Id) ? topPriorities[j.Id] : 0)
+                .ThenByDescending(j => j.CreatedAt)
                 .Skip((filter.Page - 1) * filter.PageSize)
                 .Take(filter.PageSize)
                 .ToList();
@@ -633,6 +677,11 @@ namespace RMS.BLL.Services
                 UpdatedAt = job.UpdatedAt,
                 Categories = categories,
                 CategoryIds = catIds,
+                SubCategoryIds = _unitOfWork.JobSubCategories.GetAll().Where(jsc => jsc.JobId == job.Id).Select(jsc => jsc.SubCategoryId).ToList(),
+                SubCategories = (from jsc in _unitOfWork.JobSubCategories.GetAll().Where(x => x.JobId == job.Id).ToList()
+                                 let sub = _unitOfWork.SubCategories.GetById(jsc.SubCategoryId)
+                                 where sub != null
+                                 select sub.Name).ToList(),
                 Locations = !string.IsNullOrWhiteSpace(job.WorkProvince)
                     ? new List<string> { string.IsNullOrWhiteSpace(job.WorkWard) ? job.WorkProvince : $"{job.WorkWard}, {job.WorkProvince}" }
                     : locations,

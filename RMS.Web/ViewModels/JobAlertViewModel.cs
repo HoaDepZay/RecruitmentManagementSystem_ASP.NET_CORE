@@ -39,6 +39,9 @@ namespace RMS.Web.ViewModels
         [Display(Name = "Ngành nghề")]
         public int? CategoryId { get; set; }
 
+        [Display(Name = "Chuyên môn (Sub-category)")]
+        public int? SubCategoryId { get; set; }
+
         [Display(Name = "Địa điểm")]
         public int? LocationId { get; set; }
 
@@ -53,6 +56,7 @@ namespace RMS.Web.ViewModels
 
         // Dropdown data
         public List<CategorySelectItem> Categories { get; set; } = new List<CategorySelectItem>();
+        public List<RMS.Core.Entities.SubCategory> SubCategories { get; set; } = new List<RMS.Core.Entities.SubCategory>();
         public List<LocationSelectItem> Locations { get; set; } = new List<LocationSelectItem>();
     }
 

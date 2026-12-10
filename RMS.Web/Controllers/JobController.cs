@@ -8,6 +8,7 @@ using RMS.BLL.DTOs;
 using RMS.BLL.Services;
 using RMS.Core.Entities;
 using RMS.Core.Interfaces;
+using RMS.Web.Models;
 using RMS.Web.ViewComponents;
 using RMS.Web.ViewModels;
 
@@ -27,12 +28,13 @@ namespace RMS.Web.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string q = "", int? categoryId = null, int? locationId = null, int? levelId = null, string jobType = null, int page = 1)
+        public async Task<IActionResult> Index(string q = "", int? categoryId = null, int? subCategoryId = null, int? locationId = null, int? levelId = null, string jobType = null, int page = 1)
         {
             var filter = new JobFilterDto
             {
                 Keyword = q,
                 CategoryId = categoryId,
+                SubCategoryId = subCategoryId,
                 LocationId = locationId,
                 LevelId = levelId,
                 JobType = jobType,
@@ -42,15 +44,32 @@ namespace RMS.Web.Controllers
 
             var jobs = await _jobService.SearchPublicJobsAsync(filter);
 
-            ViewBag.Categories = _unitOfWork.Categories.GetAll().ToList();
+            var allCategories = _unitOfWork.Categories.GetAll().ToList();
+            var subQuery = _unitOfWork.SubCategories.GetAll().AsEnumerable();
+            if (categoryId.HasValue)
+            {
+                subQuery = subQuery.Where(s => s.CategoryId == categoryId.Value);
+            }
+
+            ViewBag.Categories = allCategories;
+            ViewBag.SubCategories = subQuery.OrderBy(s => s.CategoryId).ThenBy(s => s.Name).ToList();
             ViewBag.Locations = _unitOfWork.Locations.GetAll().ToList();
             ViewBag.Levels = _unitOfWork.Levels.GetAll().ToList();
 
             ViewBag.Keyword = q;
             ViewBag.SelectedCategory = categoryId;
+            ViewBag.SelectedSubCategory = subCategoryId;
             ViewBag.SelectedLocation = locationId;
             ViewBag.SelectedLevel = levelId;
             ViewBag.SelectedJobType = jobType;
+            ViewBag.Pagination = new PaginationViewModel
+            {
+                CurrentPage = page < 1 ? 1 : page,
+                PageSize = filter.PageSize,
+                TotalItems = filter.TotalCount,
+                TotalPages = Math.Max(1, (int)Math.Ceiling(filter.TotalCount / (double)filter.PageSize)),
+                AccentColor = "emerald"
+            };
 
             return View(jobs);
         }

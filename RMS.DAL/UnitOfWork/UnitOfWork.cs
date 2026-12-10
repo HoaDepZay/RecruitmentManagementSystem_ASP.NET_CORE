@@ -14,6 +14,8 @@ namespace RMS.DAL.UnitOfWork
         public IGenericRepository<UserOtp> UserOtps { get; private set; }
         public IGenericRepository<UserRefreshToken> UserRefreshTokens { get; private set; }
         public IGenericRepository<Category> Categories { get; private set; }
+        public IGenericRepository<SubCategory> SubCategories { get; private set; }
+        public IGenericRepository<JobSubCategory> JobSubCategories { get; private set; }
         public IGenericRepository<Location> Locations { get; private set; }
         public IGenericRepository<Level> Levels { get; private set; }
         public IGenericRepository<Company> Companies { get; private set; }
@@ -38,6 +40,15 @@ namespace RMS.DAL.UnitOfWork
         public IGenericRepository<CandidateFollowedCompany> CandidateFollowedCompanies { get; private set; }
         public IGenericRepository<CandidateCareerExpectation> CandidateCareerExpectations { get; private set; }
 
+        // Curation & Subscription
+        public IGenericRepository<PlacementSection> PlacementSections { get; private set; }
+        public IGenericRepository<JobPlacement> JobPlacements { get; private set; }
+        public IGenericRepository<CompanyPlacement> CompanyPlacements { get; private set; }
+        public IGenericRepository<SubscriptionPlan> SubscriptionPlans { get; private set; }
+        public IGenericRepository<CompanySubscription> CompanySubscriptions { get; private set; }
+        public IGenericRepository<SubscriptionTransaction> SubscriptionTransactions { get; private set; }
+        public IGenericRepository<JobBoostLog> JobBoostLogs { get; private set; }
+
         public UnitOfWork(AppDbContext context)
         {
             _context = context;
@@ -46,6 +57,8 @@ namespace RMS.DAL.UnitOfWork
             UserOtps = new GenericRepository<UserOtp>(_context);
             UserRefreshTokens = new GenericRepository<UserRefreshToken>(_context);
             Categories = new GenericRepository<Category>(_context);
+            SubCategories = new GenericRepository<SubCategory>(_context);
+            JobSubCategories = new GenericRepository<JobSubCategory>(_context);
             Locations = new GenericRepository<Location>(_context);
             Levels = new GenericRepository<Level>(_context);
             Companies = new GenericRepository<Company>(_context);
@@ -62,12 +75,22 @@ namespace RMS.DAL.UnitOfWork
             Applications = new GenericRepository<Application>(_context);
             ApplicationHistories = new GenericRepository<ApplicationHistory>(_context);
             Notifications = new GenericRepository<Notification>(_context);
+            JobReports = new GenericRepository<JobReport>(_context);
 
             // Khởi tạo repositories Candidate-Centric mới
             CandidateJobAlerts = new GenericRepository<CandidateJobAlert>(_context);
             CompanyReviews = new GenericRepository<CompanyReview>(_context);
             CandidateFollowedCompanies = new GenericRepository<CandidateFollowedCompany>(_context);
             CandidateCareerExpectations = new GenericRepository<CandidateCareerExpectation>(_context);
+
+            // Curation & Subscription
+            PlacementSections = new GenericRepository<PlacementSection>(_context);
+            JobPlacements = new GenericRepository<JobPlacement>(_context);
+            CompanyPlacements = new GenericRepository<CompanyPlacement>(_context);
+            SubscriptionPlans = new GenericRepository<SubscriptionPlan>(_context);
+            CompanySubscriptions = new GenericRepository<CompanySubscription>(_context);
+            SubscriptionTransactions = new GenericRepository<SubscriptionTransaction>(_context);
+            JobBoostLogs = new GenericRepository<JobBoostLog>(_context);
         }
 
         public int Complete()

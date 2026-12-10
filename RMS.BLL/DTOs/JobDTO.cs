@@ -32,6 +32,7 @@ namespace RMS.BLL.DTOs
         public string Benefits { get; set; }
 
         public List<int> CategoryIds { get; set; } = new List<int>();
+        public List<int> SubCategoryIds { get; set; } = new List<int>();
         public string CustomCategoryName { get; set; }
 
         public List<int> LocationIds { get; set; } = new List<int>();
@@ -80,6 +81,8 @@ namespace RMS.BLL.DTOs
 
         public List<string> Categories { get; set; } = new List<string>();
         public List<int> CategoryIds { get; set; } = new List<int>();
+        public List<string> SubCategories { get; set; } = new List<string>();
+        public List<int> SubCategoryIds { get; set; } = new List<int>();
         public List<string> Locations { get; set; } = new List<string>();
         public List<int> LocationIds { get; set; } = new List<int>();
 
@@ -116,11 +119,13 @@ namespace RMS.BLL.DTOs
     {
         public string Keyword { get; set; }
         public int? CategoryId { get; set; }
+        public int? SubCategoryId { get; set; }
         public int? LocationId { get; set; }
         public int? LevelId { get; set; }
         public string JobType { get; set; }
         public decimal? SalaryMin { get; set; }
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 10;
+        public int TotalCount { get; set; }
     }
 }

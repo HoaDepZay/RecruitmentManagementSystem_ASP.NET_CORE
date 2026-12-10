@@ -31,6 +31,7 @@ namespace RMS.Web.Areas.Candidate.ViewModels
         public string DesiredProvince { get; set; }
         public string DesiredWard { get; set; }
         public int? DesiredCategoryId { get; set; }
+        public int? DesiredSubCategoryId { get; set; }
         public string CareerSummary { get; set; }
 
         // Mức độ hoàn thành hồ sơ
@@ -46,6 +47,7 @@ namespace RMS.Web.Areas.Candidate.ViewModels
         // Master data select items
         public List<LocationSelectItem> Locations { get; set; } = new List<LocationSelectItem>();
         public List<CategorySelectItem> Categories { get; set; } = new List<CategorySelectItem>();
+        public List<SubCategory> SubCategories { get; set; } = new List<SubCategory>();
 
         // Helper form fields
         public string SkillsString { get; set; }

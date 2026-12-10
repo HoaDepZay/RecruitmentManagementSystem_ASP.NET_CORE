@@ -21,17 +21,30 @@
         </div>
 
         <div class="p-5 sm:p-6">
-            <!-- Industry Filter Tabs -->
-            <div class="flex items-center gap-2 overflow-x-auto pb-4 mb-5 border-b border-slate-100">
-                <button type="button" data-brand-industry="ALL" class="px-3.5 py-1.5 rounded-full text-xs font-bold border bg-amber-600 text-white border-amber-600 transition flex-shrink-0">
-                    Tất cả
-                </button>
-                @foreach (var ind in Model.CompanyIndustries)
-                {
-                    <button type="button" data-brand-industry="@ind" class="px-3.5 py-1.5 rounded-full text-xs font-bold border bg-white text-slate-700 border-slate-200 hover:border-amber-500 transition flex-shrink-0">
-                        @ind
+            <!-- Industry Filter Tabs & Pagination -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
+                <div class="flex items-center gap-2 overflow-x-auto">
+                    <button type="button" data-brand-industry="ALL" class="px-3.5 py-1.5 rounded-full text-xs font-bold border bg-amber-600 text-white border-amber-600 transition flex-shrink-0">
+                        Tất cả
                     </button>
-                }
+                    @foreach (var ind in Model.CompanyIndustries)
+                    {
+                        <button type="button" data-brand-industry="@ind" class="px-3.5 py-1.5 rounded-full text-xs font-bold border bg-white text-slate-700 border-slate-200 hover:border-amber-500 transition flex-shrink-0">
+                            @ind
+                        </button>
+                    }
+                </div>
+                <div class="flex items-center gap-1.5 flex-shrink-0 self-end sm:self-auto">
+                    <button id="brand-prev-btn" type="button"
+                            class="w-8 h-8 rounded-full border border-slate-200 hover:border-amber-600 hover:text-amber-600 disabled:opacity-40 flex items-center justify-center transition">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    </button>
+                    <span id="brand-page-indicator" class="text-xs font-bold text-slate-500 px-1.5 min-w-[72px] text-center">1 / 1 trang</span>
+                    <button id="brand-next-btn" type="button"
+                            class="w-8 h-8 rounded-full border border-slate-200 hover:border-amber-600 hover:text-amber-600 disabled:opacity-40 flex items-center justify-center transition">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
             </div>
 
             <!-- 3-Column Company Cards Grid -->
@@ -67,20 +80,37 @@
 </section>
 
 <!-- 8. SECTION: NHÀ TUYỂN DỤNG NỔI BẬT (LOGO STRIP) -->
-<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+<section id="spotlight-brands-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
     <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 sm:p-6">
-        <vc:section-header model="@(new RMS.Web.ViewComponents.SectionHeaderModel {
-            Title = "Nhà tuyển dụng nổi bật",
-            Subtitle = "Kết nối trực tiếp với các thương hiệu tuyển dụng hàng đầu",
-            ViewAllUrl = "/Company",
-            ViewAllLabel = "Xem tất cả"
-        })" />
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+            <div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Nhà tuyển dụng nổi bật</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Kết nối trực tiếp với các thương hiệu tuyển dụng hàng đầu</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <a href="/Company" class="text-xs sm:text-sm font-bold text-slate-700 hover:text-[#00b14f] transition underline-offset-4 hover:underline">
+                    Xem tất cả
+                </a>
+                <div class="flex items-center gap-1.5">
+                    <button id="spotlight-prev-btn" type="button"
+                            class="w-8 h-8 rounded-full border border-slate-200 hover:border-[#00b14f] hover:text-[#00b14f] disabled:opacity-40 flex items-center justify-center transition">
+                        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    </button>
+                    <span id="spotlight-page-indicator" class="text-xs font-bold text-slate-500 px-1.5 min-w-[72px] text-center">1 / 1 trang</span>
+                    <button id="spotlight-next-btn" type="button"
+                            class="w-8 h-8 rounded-full border border-slate-200 hover:border-[#00b14f] hover:text-[#00b14f] disabled:opacity-40 flex items-center justify-center transition">
+                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3.5">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
             @foreach (var comp in Model.SpotlightLogos)
             {
                 var logo = RMS.Web.Helpers.MediaUrlHelper.Resolve(comp.LogoUrl);
                 <a href="/Company/Detail/@comp.Id" title="@comp.CompanyName (@comp.ActiveJobsCount việc làm)"
+                   data-spotlight-card
                    class="border border-slate-200/80 hover:border-[#00b14f] rounded-xl p-3 flex flex-col items-center justify-center gap-2 hover:shadow-md transition group bg-slate-50/40 hover:bg-white">
                     <div class="w-14 h-14 flex items-center justify-center overflow-hidden">
                         <img src="@logo" alt="@comp.CompanyName" class="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform" loading="lazy" />

@@ -12,6 +12,8 @@ namespace RMS.DAL
 
         // Bảng hiện có
         public DbSet<Category> Categories { get; set; }
+        public DbSet<SubCategory> SubCategories { get; set; }
+        public DbSet<JobSubCategory> JobSubCategories { get; set; }
         public DbSet<Location> Locations { get; set; }
         public DbSet<Level> Levels { get; set; }
         public DbSet<User> Users { get; set; }
@@ -39,6 +41,15 @@ namespace RMS.DAL
         public DbSet<CandidateFollowedCompany> CandidateFollowedCompanies { get; set; }
         public DbSet<CandidateCareerExpectation> CandidateCareerExpectations { get; set; }
 
+        // Curation & Subscription
+        public DbSet<PlacementSection> PlacementSections { get; set; }
+        public DbSet<JobPlacement> JobPlacements { get; set; }
+        public DbSet<CompanyPlacement> CompanyPlacements { get; set; }
+        public DbSet<SubscriptionPlan> SubscriptionPlans { get; set; }
+        public DbSet<CompanySubscription> CompanySubscriptions { get; set; }
+        public DbSet<SubscriptionTransaction> SubscriptionTransactions { get; set; }
+        public DbSet<JobBoostLog> JobBoostLogs { get; set; }
+
         protected override void OnModelCreating(DbModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -49,6 +60,9 @@ namespace RMS.DAL
 
             modelBuilder.Entity<JobCategory>()
                 .HasKey(jc => new { jc.JobId, jc.CategoryId });
+
+            modelBuilder.Entity<JobSubCategory>()
+                .HasKey(jsc => new { jsc.JobId, jsc.SubCategoryId });
 
             modelBuilder.Entity<JobLocation>()
                 .HasKey(jl => new { jl.JobId, jl.LocationId });
@@ -209,6 +223,73 @@ namespace RMS.DAL
                 .HasOptional(ce => ce.DesiredCategory)
                 .WithMany()
                 .HasForeignKey(ce => ce.DesiredCategoryId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<CandidateCareerExpectation>()
+                .HasOptional(ce => ce.DesiredSubCategory)
+                .WithMany()
+                .HasForeignKey(ce => ce.DesiredSubCategoryId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<CandidateJobAlert>()
+                .HasOptional(ja => ja.SubCategory)
+                .WithMany()
+                .HasForeignKey(ja => ja.SubCategoryId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<SubCategory>()
+                .HasRequired(sc => sc.Category)
+                .WithMany(c => c.SubCategories)
+                .HasForeignKey(sc => sc.CategoryId)
+                .WillCascadeOnDelete(false);
+
+            // Curation & Subscription relationships (no cascade)
+            modelBuilder.Entity<JobPlacement>()
+                .HasRequired(jp => jp.Job)
+                .WithMany()
+                .HasForeignKey(jp => jp.JobId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<JobPlacement>()
+                .HasRequired(jp => jp.Section)
+                .WithMany(s => s.JobPlacements)
+                .HasForeignKey(jp => jp.SectionId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<CompanyPlacement>()
+                .HasRequired(cp => cp.Company)
+                .WithMany()
+                .HasForeignKey(cp => cp.CompanyId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<CompanyPlacement>()
+                .HasRequired(cp => cp.Section)
+                .WithMany(s => s.CompanyPlacements)
+                .HasForeignKey(cp => cp.SectionId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<CompanySubscription>()
+                .HasRequired(cs => cs.Company)
+                .WithMany()
+                .HasForeignKey(cs => cs.CompanyId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<CompanySubscription>()
+                .HasRequired(cs => cs.Plan)
+                .WithMany(p => p.CompanySubscriptions)
+                .HasForeignKey(cs => cs.PlanId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<SubscriptionTransaction>()
+                .HasRequired(st => st.Company)
+                .WithMany()
+                .HasForeignKey(st => st.CompanyId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<SubscriptionTransaction>()
+                .HasRequired(st => st.Plan)
+                .WithMany()
+                .HasForeignKey(st => st.PlanId)
                 .WillCascadeOnDelete(false);
         }
     }

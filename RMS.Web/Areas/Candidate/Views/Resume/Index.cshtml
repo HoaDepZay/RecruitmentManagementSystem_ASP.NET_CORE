@@ -106,14 +106,15 @@
                     var ext = System.IO.Path.GetExtension(cv.FileUrl)?.ToLower();
                     bool isPdf = ext == ".pdf";
 
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 rounded-2xl border transition-all duration-200 gap-4 @(cv.IsDefault ? "border-blue-200 bg-blue-50/30 shadow-xs" : "border-slate-200 hover:border-slate-300 bg-white")">
+                    <div @@click='openCvDetail(@System.Text.Json.JsonSerializer.Serialize(new { id = cv.Id, name = cv.CvName, fileUrl = cv.FileUrl, isDefault = cv.IsDefault, createdAt = cv.CreatedAt.ToString("dd/MM/yyyy HH:mm") }))'
+                         class="cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between p-4 sm:p-5 rounded-2xl border transition-all duration-200 gap-4 group @(cv.IsDefault ? "border-blue-200 bg-blue-50/30 shadow-xs hover:border-blue-400" : "border-slate-200 hover:border-blue-300 hover:shadow-xs bg-white")">
                         <div class="flex items-start sm:items-center gap-3.5">
                             <div class="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0 @(isPdf ? "bg-red-50 text-red-600" : "bg-blue-50 text-blue-600")">
                                 <i data-lucide="@(isPdf ? "file-text" : "file")" class="w-6 h-6"></i>
                             </div>
                             <div>
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <h3 class="text-base font-bold text-slate-900">@cv.CvName</h3>
+                                    <h3 class="text-base font-bold text-slate-900 group-hover:text-primary transition">@cv.CvName</h3>
                                     @if (cv.IsDefault)
                                     {
                                         <span class="inline-flex items-center gap-1 text-xs font-bold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-full">
@@ -127,36 +128,6 @@
                                     <span class="font-mono text-slate-400">@cv.FileUrl</span>
                                 </div>
                             </div>
-                        </div>
-
-                        <!-- Action Buttons -->
-                        <div class="flex flex-wrap items-center gap-2 sm:self-center">
-                            <!-- View in new tab -->
-                            <a href="/Candidate/Resume/ViewCv/@cv.Id" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
-                                <i data-lucide="eye" class="w-3.5 h-3.5"></i>
-                                <span>Xem</span>
-                            </a>
-
-                            <!-- Download -->
-                            <a href="/Candidate/Resume/DownloadCv/@cv.Id" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg text-primary bg-blue-50 hover:bg-blue-100 transition">
-                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                                <span>Tải về</span>
-                            </a>
-
-                            <!-- Set as default -->
-                            @if (!cv.IsDefault)
-                            {
-                                <button type="button" @@click="setDefaultCv(@cv.Id)" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition">
-                                    <i data-lucide="star" class="w-3.5 h-3.5"></i>
-                                    <span>Đặt mặc định</span>
-                                </button>
-                            }
-
-                            <!-- Delete -->
-                            <button type="button" @@click="deleteCv(@cv.Id)" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg text-rose-600 hover:bg-rose-50 transition">
-                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                <span>Xóa</span>
-                            </button>
                         </div>
                     </div>
                 }
@@ -173,6 +144,57 @@
             </div>
         }
     </div>
+
+    <!-- CV Detail Modal -->
+    <div x-show="showCvDetail" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" style="display: none;">
+        <div @@click.away="showCvDetail = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 class="text-lg font-black text-slate-900">Chi tiết Hồ sơ CV</h3>
+                <button type="button" @@click="showCvDetail = false" class="text-slate-400 hover:text-slate-600 p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <template x-if="selectedCv">
+                <div class="space-y-4 text-sm">
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="font-bold text-slate-900 text-base" x-text="selectedCv.name"></p>
+                            <template x-if="selectedCv.isDefault">
+                                <span class="text-xs font-bold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-full">Mặc định</span>
+                            </template>
+                        </div>
+                        <p class="text-xs text-slate-500">Tải lên: <span class="font-semibold text-slate-700" x-text="selectedCv.createdAt"></span></p>
+                        <p class="text-xs font-mono text-slate-400 break-all" x-text="selectedCv.fileUrl"></p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                        <a :href="'/Candidate/Resume/ViewCv/' + selectedCv.id" target="_blank"
+                           class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+                            <i data-lucide="eye" class="w-4 h-4"></i>
+                            <span>Xem CV</span>
+                        </a>
+                        <a :href="'/Candidate/Resume/DownloadCv/' + selectedCv.id"
+                           class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl text-primary bg-blue-50 hover:bg-blue-100 transition">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>Tải về</span>
+                        </a>
+                        <template x-if="!selectedCv.isDefault">
+                            <button type="button" @@click="const id = selectedCv.id; showCvDetail = false; setDefaultCv(id);"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition">
+                                <i data-lucide="star" class="w-4 h-4"></i>
+                                <span>Đặt mặc định</span>
+                            </button>
+                        </template>
+                        <button type="button" @@click="const id = selectedCv.id; showCvDetail = false; deleteCv(id);"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl text-rose-600 bg-rose-50 hover:bg-rose-100 transition ml-auto">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            <span>Xóa</span>
+                        </button>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </div>
 </div>
 
 <script>
@@ -184,6 +206,13 @@
             isDefault: false,
             isUploading: false,
             isDragging: false,
+            showCvDetail: false,
+            selectedCv: null,
+
+            openCvDetail(cv) {
+                this.selectedCv = cv;
+                this.showCvDetail = true;
+            },
 
             handleFileChange(event) {
                 const file = event.target.files[0];

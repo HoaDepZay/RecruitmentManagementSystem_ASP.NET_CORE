@@ -14,6 +14,8 @@ namespace RMS.Web.ViewComponents
         public double AverageRating { get; set; }
         public int TotalReviews { get; set; }
         public bool IsVerified { get; set; } = true;
+        public string BadgeText { get; set; }
+        public string BadgeColor { get; set; }
     }
 
     public class CompanyCardViewComponent : ViewComponent

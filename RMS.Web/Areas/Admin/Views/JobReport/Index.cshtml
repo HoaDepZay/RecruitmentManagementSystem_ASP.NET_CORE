@@ -47,7 +47,7 @@
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
             <h1 class="text-2xl font-black text-gray-900 tracking-tight flex items-center gap-2.5">
-                <i data-lucide="shield-alert" class="w-7 h-7 text-red-700"></i>
+                <i data-lucide="shield-alert" class="w-7 h-7 text-indigo-600"></i>
                 <span>Kiểm duyệt Báo cáo Vi phạm Việc làm</span>
             </h1>
             <p class="text-sm text-gray-500 mt-1">Xử lý phản ánh từ ứng viên, bảo vệ an toàn thị trường tuyển dụng và minh bạch thông tin.</p>
@@ -61,7 +61,7 @@
                     <i data-lucide="search" class="w-4 h-4"></i>
                 </div>
                 <input type="text" name="q" value="@Model.SearchQuery" placeholder="Tìm theo tên việc làm, cty, email..."
-                       class="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-red-600 focus:border-red-600 transition shadow-xs" />
+                       class="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 transition shadow-xs" />
                 @if (!string.IsNullOrEmpty(Model.SearchQuery))
                 {
                     <a href="/Admin/JobReport?status=@Model.CurrentStatus" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600">
@@ -69,7 +69,7 @@
                     </a>
                 }
             </div>
-            <button type="submit" class="px-4 py-2.5 bg-red-800 text-white rounded-xl text-sm font-semibold hover:bg-red-900 transition flex items-center gap-1.5 shadow-xs">
+            <button type="submit" class="px-4 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-semibold hover:bg-indigo-700 transition flex items-center gap-1.5 shadow-xs">
                 <span>Tìm</span>
             </button>
         </form>
@@ -132,17 +132,16 @@
                             <th class="py-3.5 px-4">Nội dung phản ánh</th>
                             <th class="py-3.5 px-4">Thời gian</th>
                             <th class="py-3.5 px-4 text-center">Trạng thái</th>
-                            <th class="py-3.5 px-4 text-right">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         @foreach (var r in Model.Reports)
                         {
-                            <tr class="hover:bg-gray-50/60 transition group">
+                            <tr @@click="openDetailModal(@r.Id)" class="cursor-pointer hover:bg-indigo-50/40 transition group">
                                 <!-- Job & Company -->
                                 <td class="py-4 px-4 max-w-[240px]">
                                     <div class="min-w-0">
-                                        <a href="/Job/Detail/@r.JobId" target="_blank" class="font-bold text-gray-900 group-hover:text-red-700 transition hover:underline truncate block" title="@r.JobTitle">
+                                        <a href="/Job/Detail/@r.JobId" target="_blank" @@click.stop class="font-bold text-gray-900 group-hover:text-indigo-700 transition hover:underline truncate block" title="@r.JobTitle">
                                             @r.JobTitle
                                         </a>
                                         <p class="text-xs text-gray-500 flex items-center gap-1 mt-0.5 truncate" title="@r.CompanyName">
@@ -226,38 +225,6 @@
                                         </span>
                                     }
                                 </td>
-
-                                <!-- Actions -->
-                                <td class="py-4 px-4 text-right whitespace-nowrap">
-                                    <div class="flex items-center justify-end gap-1.5">
-                                        <!-- Xem chi tiết -->
-                                        <button type="button" @@click="openDetailModal(@r.Id)"
-                                                class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition" title="Xem chi tiết báo cáo">
-                                            <i data-lucide="eye" class="w-4 h-4"></i>
-                                        </button>
-
-                                        @if (r.Status == "PENDING")
-                                        {
-                                            <!-- Khóa bài đăng -->
-                                            <button type="button" @@click="openBlockModal(@r.Id, '@r.JobTitle.Replace("'", "\\'")', '@r.CompanyName.Replace("'", "\\'")')"
-                                                    class="inline-flex items-center gap-1 px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold transition shadow-xs">
-                                                <i data-lucide="shield-ban" class="w-3.5 h-3.5"></i>
-                                                <span>Khóa tin</span>
-                                            </button>
-
-                                            <!-- Bác bỏ báo cáo -->
-                                            <form method="POST" action="/Admin/JobReport/Dismiss" class="inline" onsubmit="return confirm('Bạn có chắc chắn muốn bác bỏ báo cáo này?');">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="reportId" value="@r.Id" />
-                                                <input type="hidden" name="adminNote" value="Báo cáo không có căn cứ xác định vi phạm." />
-                                                <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200 rounded-lg text-xs font-semibold transition shadow-xs">
-                                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                                                    <span>Bác bỏ</span>
-                                                </button>
-                                            </form>
-                                        }
-                                    </div>
-                                </td>
                             </tr>
                         }
                     </tbody>
@@ -265,6 +232,8 @@
             </div>
         }
     </div>
+
+    <vc:pagination model="@(ViewBag.Pagination as RMS.Web.Models.PaginationViewModel)" />
 
     <vc:admin-job-report-modals />
 

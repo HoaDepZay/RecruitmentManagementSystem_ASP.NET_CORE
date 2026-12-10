@@ -101,12 +101,15 @@
         <div class="grid grid-cols-1 gap-4">
             @foreach (var job in Model)
             {
-                <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm hover:shadow-md transition">
+                var boostedIds = ViewBag.BoostedJobIds as HashSet<int> ?? new HashSet<int>();
+                bool isBoosted = boostedIds.Contains(job.Id);
+
+                <div onclick="window.location='/Employer/Job/Detail/@job.Id'" class="cursor-pointer bg-white rounded-2xl border border-slate-200/80 hover:border-blue-300 p-6 shadow-sm hover:shadow-md transition group">
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                         <div>
                             <div class="flex items-center gap-2 flex-wrap">
-                                <h3 class="text-lg font-bold text-slate-800 hover:text-blue-600 transition">
-                                    <a href="/Employer/Job/Candidates/@job.Id">@job.Title</a>
+                                <h3 class="text-lg font-bold text-slate-800 group-hover:text-blue-600 transition">
+                                    @job.Title
                                 </h3>
                                 @if (job.Status == "PUBLISHED")
                                 {
@@ -153,41 +156,19 @@
                             </div>
                         </div>
 
-                        <!-- Action Buttons -->
+                        <!-- Status Highlight -->
                         <div class="flex items-center gap-2 flex-wrap justify-end">
-                            <a href="/Employer/Job/Candidates/@job.Id" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition">
-                                <i data-lucide="users" class="w-4 h-4 text-blue-600"></i>
-                                <span>Quản lý ứng viên (@job.TotalApplicants)</span>
-                            </a>
-
-                            @if (canCreateOrEdit)
+                            @if (job.Status == "PUBLISHED" && isBoosted)
                             {
-                                <a href="/Employer/Job/Edit/@job.Id" class="p-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100 border border-slate-200 transition flex items-center justify-center" title="Chỉnh sửa tin">
-                                    <i data-lucide="pencil" class="w-4 h-4 text-slate-600"></i>
-                                </a>
-
-                                @if (job.Status == "PUBLISHED")
-                                {
-                                    <button @@click="openStatus(@job.Id, @System.Text.Json.JsonSerializer.Serialize(job.Title), 'CLOSED')" class="px-3 py-2 rounded-xl text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition flex items-center gap-1">
-                                        <i data-lucide="pause-circle" class="w-3.5 h-3.5"></i>
-                                        <span>Đóng tin</span>
-                                    </button>
-                                }
-                                else
-                                {
-                                    <button @@click="openStatus(@job.Id, @System.Text.Json.JsonSerializer.Serialize(job.Title), 'PUBLISHED')" class="px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition flex items-center gap-1">
-                                        <i data-lucide="play-circle" class="w-3.5 h-3.5"></i>
-                                        <span>Mở lại tin</span>
-                                    </button>
-                                }
+                                <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                    <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-600"></i>
+                                    <span>Đang trên Top</span>
+                                </span>
                             }
-
-                            @if (isAdmin)
-                            {
-                                <button @@click="openDelete(@job.Id, @System.Text.Json.JsonSerializer.Serialize(job.Title))" class="p-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 transition flex items-center justify-center" title="Xóa tin">
-                                    <i data-lucide="trash-2" class="w-4 h-4 text-rose-600"></i>
-                                </button>
-                            }
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-50 text-blue-700">
+                                <i data-lucide="users" class="w-3.5 h-3.5 text-blue-600"></i>
+                                <span>@job.TotalApplicants ứng viên</span>
+                            </span>
                         </div>
                     </div>
 
@@ -217,6 +198,7 @@
                 </div>
             }
         </div>
+        <vc:pagination model="@(ViewBag.Pagination as RMS.Web.Models.PaginationViewModel)" />
     }
 
     <!-- MODAL ĐÓNG / MỞ LẠI TIN -->

@@ -62,7 +62,7 @@
                     .ToList();
                 var locString = locNames.Any() ? string.Join(", ", locNames) : "Toàn quốc";
 
-                <div class="p-5 border border-slate-200 rounded-2xl hover:border-blue-300 hover:shadow-xs transition bg-white flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <a href="/Job/Detail/@job.Id" class="p-5 border border-slate-200 rounded-2xl hover:border-blue-300 hover:shadow-md transition bg-white flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 group">
                     <div class="flex items-start gap-4">
                         <div class="w-14 h-14 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-center p-2 flex-shrink-0">
                             @if (!string.IsNullOrEmpty(company?.LogoUrl))
@@ -75,9 +75,9 @@
                             }
                         </div>
                         <div>
-                            <a href="/Job/Detail/@job.Id" class="text-base font-bold text-slate-900 hover:text-primary transition line-clamp-1">
+                            <h3 class="text-base font-bold text-slate-900 group-hover:text-primary transition line-clamp-1">
                                 @job.Title
-                            </a>
+                            </h3>
                             <p class="text-sm font-semibold text-slate-600 mt-0.5">@(company?.CompanyName ?? "Công ty bảo mật")</p>
                             <div class="flex flex-wrap items-center gap-2 mt-2 text-xs">
                                 <span class="text-emerald-700 font-bold bg-emerald-50 px-2.5 py-1 rounded-lg">
@@ -93,17 +93,9 @@
                             </div>
                         </div>
                     </div>
-                    <div class="flex items-center gap-2.5 w-full sm:w-auto justify-end pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100">
-                        <button type="button" x-on:click="unsave(@job.Id)" class="p-2.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition border border-slate-200" title="Bỏ lưu">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        </button>
-                        <a href="/Job/Detail/@job.Id" class="inline-flex items-center gap-1.5 bg-primary text-white text-xs font-bold px-4 py-2.5 rounded-xl hover:bg-blue-700 transition shadow-xs">
-                            <span>Ứng tuyển ngay</span>
-                            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                        </a>
-                    </div>
-                </div>
+                </a>
             }
         </div>
+        <vc:pagination model="@(ViewBag.Pagination as RMS.Web.Models.PaginationViewModel)" />
     }
 </div>

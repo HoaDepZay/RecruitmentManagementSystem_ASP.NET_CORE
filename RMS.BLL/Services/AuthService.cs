@@ -387,6 +387,26 @@ namespace RMS.BLL.Services
                 normalizedRole = "CANDIDATE";
             }
 
+            // Giải pháp 5: Chặn trùng Mã số thuế đã APPROVED hoặc BLOCKED ngay lúc đăng ký Employer
+            if (normalizedRole == "EMPLOYER" && !string.IsNullOrWhiteSpace(dto.TaxCode))
+            {
+                var normalizedTax = dto.TaxCode.Trim().ToLower();
+                var existingCompany = _unitOfWork.Companies.GetAll()
+                    .FirstOrDefault(c => !c.IsDeleted && c.TaxCode != null && c.TaxCode.Trim().ToLower() == normalizedTax);
+
+                if (existingCompany != null)
+                {
+                    if (string.Equals(existingCompany.Status, "BLOCKED", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return new AuthResultDto { Success = false, Message = "Mã số thuế này thuộc về doanh nghiệp đang bị khóa hoạt động trên hệ thống." };
+                    }
+                    if (string.Equals(existingCompany.Status, "APPROVED", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return new AuthResultDto { Success = false, Message = "Mã số thuế này đã được đăng ký và phê duyệt trên hệ thống. Vui lòng liên hệ Quản trị viên doanh nghiệp để được mời vào công ty." };
+                    }
+                }
+            }
+
             // Băm mật khẩu an toàn bằng BCrypt
             var hashedPassword = BCrypt.Net.BCrypt.HashPassword(dto.Password);
 
@@ -514,12 +534,6 @@ namespace RMS.BLL.Services
             if (validOtp == null)
             {
                 return new AuthResultDto { Success = false, Message = "Mã OTP không chính xác hoặc đã hết hạn." };
-            }
-
-            var employerCheck = ValidateEmployerApproval(user);
-            if (!employerCheck.Allowed)
-            {
-                return new AuthResultDto { Success = false, Message = employerCheck.Message };
             }
 
             validOtp.IsUsed = true;
@@ -745,14 +759,20 @@ namespace RMS.BLL.Services
                 new Claim(JwtRegisteredClaimNames.Jti, jti)
             };
 
-            if (user.Role == "EMPLOYER")
+            var membership = _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.UserId == user.Id);
+            var company = membership == null ? null : _unitOfWork.Companies.GetById(membership.CompanyId);
+            var hasApprovedEmployerAccess = membership != null && company != null && !company.IsDeleted &&
+                string.Equals(company.Status, "APPROVED", StringComparison.OrdinalIgnoreCase);
+
+            if (hasApprovedEmployerAccess)
             {
-                var membership = _unitOfWork.CompanyMembers.GetAll().FirstOrDefault(m => m.UserId == user.Id);
-                if (membership != null)
+                if (string.Equals(user.Role, "CANDIDATE", StringComparison.OrdinalIgnoreCase))
                 {
-                    claims.Add(new Claim("CompanyId", membership.CompanyId.ToString()));
-                    claims.Add(new Claim("CompanyRole", membership.CompanyRole));
+                    claims.Add(new Claim(ClaimTypes.Role, "EMPLOYER"));
                 }
+
+                claims.Add(new Claim("CompanyId", membership.CompanyId.ToString()));
+                claims.Add(new Claim("CompanyRole", membership.CompanyRole));
             }
 
             var token = new JwtSecurityToken(

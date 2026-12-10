@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using RMS.BLL.Services;
 using RMS.Core.Entities;
 using RMS.Core.Interfaces;
 using RMS.Web.ViewComponents;
@@ -13,10 +14,12 @@ namespace RMS.Web.Controllers
     public class HomeController : Controller
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ICurationService _curationService;
 
-        public HomeController(IUnitOfWork unitOfWork)
+        public HomeController(IUnitOfWork unitOfWork, ICurationService curationService)
         {
             _unitOfWork = unitOfWork;
+            _curationService = curationService;
         }
 
         [HttpGet]
@@ -94,7 +97,6 @@ namespace RMS.Web.Controllers
                 .ToList();
 
             var categorySummaries = categoriesList
-                .Where(c => !string.Equals(c.Name, "Back end", StringComparison.OrdinalIgnoreCase))
                 .Select(c => new CategorySummaryItem
                 {
                     Id = c.Id,
@@ -150,21 +152,105 @@ namespace RMS.Web.Controllers
                 .Distinct()
                 .ToList();
 
+            var bestPlacements = _curationService.GetEffectiveJobPlacementsBySection("HOME_BEST_JOBS");
+            var attrPlacements = _curationService.GetEffectiveJobPlacementsBySection("HOME_ATTRACTIVE_JOBS");
+            var topBrandPlacements = _curationService.GetEffectiveCompanyPlacementsBySection("HOME_TOP_BRANDS");
+
+            var bestJobs = mappedJobs
+                .Select(j => new JobCardModel
+                {
+                    Id = j.Id,
+                    CompanyId = j.CompanyId,
+                    Title = j.Title,
+                    CompanyName = j.CompanyName,
+                    CompanyLogoUrl = j.CompanyLogoUrl,
+                    LocationName = j.LocationName,
+                    LocationCode = j.LocationCode,
+                    LocationIds = j.LocationIds,
+                    CategoryIds = j.CategoryIds,
+                    SalaryText = j.SalaryText,
+                    SalaryMax = j.SalaryMax,
+                    JobType = j.JobType,
+                    LevelName = j.LevelName,
+                    Deadline = j.Deadline,
+                    IsSaved = j.IsSaved,
+                    IsHot = j.IsHot || bestPlacements.ContainsKey(j.Id),
+                    BadgeText = bestPlacements.ContainsKey(j.Id) ? bestPlacements[j.Id].BadgeText : null,
+                    BadgeColor = bestPlacements.ContainsKey(j.Id) ? bestPlacements[j.Id].BadgeColor : null,
+                    Variant = j.Variant
+                })
+                .OrderByDescending(j => bestPlacements.ContainsKey(j.Id) ? bestPlacements[j.Id].Priority : 0)
+                .ThenByDescending(j => j.Id)
+                .ToList();
+
+            var attractiveJobs = mappedJobs
+                .Select(j => new JobCardModel
+                {
+                    Id = j.Id,
+                    CompanyId = j.CompanyId,
+                    Title = j.Title,
+                    CompanyName = j.CompanyName,
+                    CompanyLogoUrl = j.CompanyLogoUrl,
+                    LocationName = j.LocationName,
+                    LocationCode = j.LocationCode,
+                    LocationIds = j.LocationIds,
+                    CategoryIds = j.CategoryIds,
+                    SalaryText = j.SalaryText,
+                    SalaryMax = j.SalaryMax,
+                    JobType = j.JobType,
+                    LevelName = j.LevelName,
+                    Deadline = j.Deadline,
+                    IsSaved = j.IsSaved,
+                    IsHot = j.IsHot || attrPlacements.ContainsKey(j.Id),
+                    BadgeText = attrPlacements.ContainsKey(j.Id) ? attrPlacements[j.Id].BadgeText : null,
+                    BadgeColor = attrPlacements.ContainsKey(j.Id) ? attrPlacements[j.Id].BadgeColor : null,
+                    Variant = j.Variant
+                })
+                .OrderByDescending(j => attrPlacements.ContainsKey(j.Id) ? attrPlacements[j.Id].Priority : 0)
+                .ThenByDescending(j => j.SalaryMax ?? 0)
+                .ThenByDescending(j => j.Id)
+                .ToList();
+
+            var topCompanies = companyCards
+                .Select(c =>
+                {
+                    if (topBrandPlacements.ContainsKey(c.Id))
+                    {
+                        var bt = topBrandPlacements[c.Id].BadgeText;
+                        c.BadgeText = bt;
+                        c.BadgeColor = bt?.ToUpperInvariant() switch
+                        {
+                            "VIP PARTNER" => "indigo",
+                            "NỔI BẬT" => "emerald",
+                            _ => "amber"
+                        };
+                    }
+                    return c;
+                })
+                .OrderByDescending(c => topBrandPlacements.ContainsKey(c.Id) ? topBrandPlacements[c.Id].Priority : 0)
+                .ThenByDescending(c => c.ActiveJobsCount)
+                .ThenByDescending(c => c.TotalReviews)
+                .ToList();
+
+            var featuredBrandPlacements = _curationService.GetEffectiveCompanyPlacementsBySection("COMPANY_FEATURED");
+            var spotlightCompanies = companyCards
+                .Where(c => !string.IsNullOrEmpty(c.LogoUrl))
+                .OrderByDescending(c => featuredBrandPlacements.ContainsKey(c.Id) ? featuredBrandPlacements[c.Id].Priority : 0)
+                .ThenByDescending(c => c.ActiveJobsCount)
+                .ThenByDescending(c => c.TotalReviews)
+                .ToList();
+
             var model = new HomePageViewModel
             {
                 TotalActiveJobs = allPublishedJobs.Count,
                 TotalApprovedCompanies = approvedCompanies.Count,
                 Categories = categorySummaries,
                 Locations = locationsList,
-                BestJobs = mappedJobs.Take(24).ToList(),
-                AttractiveJobs = mappedJobs
-                    .OrderByDescending(j => j.SalaryMax ?? 0)
-                    .ThenByDescending(j => j.Id)
-                    .Take(16)
-                    .ToList(),
-                TopCompanies = companyCards.Take(12).ToList(),
+                BestJobs = bestJobs,
+                AttractiveJobs = attractiveJobs,
+                TopCompanies = topCompanies,
                 CompanyIndustries = industries,
-                SpotlightLogos = companyCards.Where(c => !string.IsNullOrEmpty(c.LogoUrl)).Take(12).ToList()
+                SpotlightLogos = spotlightCompanies
             };
 
             return View(model);

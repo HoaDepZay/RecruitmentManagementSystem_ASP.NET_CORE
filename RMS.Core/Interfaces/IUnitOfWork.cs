@@ -10,6 +10,8 @@ namespace RMS.Core.Interfaces
         IGenericRepository<UserOtp> UserOtps { get; }
         IGenericRepository<UserRefreshToken> UserRefreshTokens { get; }
         IGenericRepository<Category> Categories { get; }
+        IGenericRepository<SubCategory> SubCategories { get; }
+        IGenericRepository<JobSubCategory> JobSubCategories { get; }
         IGenericRepository<Location> Locations { get; }
         IGenericRepository<Level> Levels { get; }
         IGenericRepository<Company> Companies { get; }
@@ -33,6 +35,15 @@ namespace RMS.Core.Interfaces
         IGenericRepository<CompanyReview> CompanyReviews { get; }
         IGenericRepository<CandidateFollowedCompany> CandidateFollowedCompanies { get; }
         IGenericRepository<CandidateCareerExpectation> CandidateCareerExpectations { get; }
+
+        // Curation & Subscription
+        IGenericRepository<PlacementSection> PlacementSections { get; }
+        IGenericRepository<JobPlacement> JobPlacements { get; }
+        IGenericRepository<CompanyPlacement> CompanyPlacements { get; }
+        IGenericRepository<SubscriptionPlan> SubscriptionPlans { get; }
+        IGenericRepository<CompanySubscription> CompanySubscriptions { get; }
+        IGenericRepository<SubscriptionTransaction> SubscriptionTransactions { get; }
+        IGenericRepository<JobBoostLog> JobBoostLogs { get; }
 
         int Complete();
     }

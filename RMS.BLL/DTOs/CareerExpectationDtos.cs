@@ -25,6 +25,9 @@ namespace RMS.BLL.DTOs
         /// <summary>Ngành nghề mong muốn</summary>
         public int? DesiredCategoryId { get; set; }
 
+        /// <summary>Chuyên môn con (Sub-category) mong muốn</summary>
+        public int? DesiredSubCategoryId { get; set; }
+
         /// <summary>Mô tả ngắn về bản thân / mong muốn nghề nghiệp</summary>
         public string Summary { get; set; }
     }
@@ -45,6 +48,9 @@ namespace RMS.BLL.DTOs
 
         public int? DesiredCategoryId { get; set; }
         public string DesiredCategoryName { get; set; }
+
+        public int? DesiredSubCategoryId { get; set; }
+        public string DesiredSubCategoryName { get; set; }
 
         public string Summary { get; set; }
         public DateTime UpdatedAt { get; set; }

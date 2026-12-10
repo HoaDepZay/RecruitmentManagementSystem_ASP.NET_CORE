@@ -10,6 +10,7 @@ namespace RMS.Core.Entities
         public Category()
         {
             JobCategories = new HashSet<JobCategory>();
+            SubCategories = new HashSet<SubCategory>();
         }
 
         [Key]
@@ -24,5 +25,6 @@ namespace RMS.Core.Entities
         public string Description { get; set; }
 
         public virtual ICollection<JobCategory> JobCategories { get; set; }
+        public virtual ICollection<SubCategory> SubCategories { get; set; }
     }
 }

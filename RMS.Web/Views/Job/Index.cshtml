@@ -3,11 +3,13 @@
 @{
     ViewData["Title"] = "Tìm Kiếm Việc Làm";
     var categories = ViewBag.Categories as List<Category> ?? new List<Category>();
+    var subCategories = ViewBag.SubCategories as List<SubCategory> ?? new List<SubCategory>();
     var locations = ViewBag.Locations as List<Location> ?? new List<Location>();
     var levels = ViewBag.Levels as List<Level> ?? new List<Level>();
 
     var keyword = (ViewBag.Keyword as string) ?? "";
     var selectedCat = (int?)(ViewBag.SelectedCategory);
+    var selectedSubCat = (int?)(ViewBag.SelectedSubCategory);
     var selectedLoc = (int?)(ViewBag.SelectedLocation);
     var selectedLvl = (int?)(ViewBag.SelectedLevel);
     var selectedType = (ViewBag.SelectedJobType as string) ?? "";
@@ -60,6 +62,20 @@
                             <span>Làm việc từ xa (Remote)</span>
                         </label>
                     </div>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-xs uppercase tracking-wider text-slate-600 mb-2.5">Chuyên môn (Sub-category)</h4>
+                    <vc:dropdown model="@(new DropdownViewModel {
+                        Name = "subCategoryId",
+                        Placeholder = "-- Tất cả chuyên môn --",
+                        SelectedValue = selectedSubCat?.ToString() ?? "",
+                        AutoSubmit = true,
+                        Size = "sm",
+                        Searchable = true,
+                        Items = new[] { new DropdownItemViewModel { Value = "", Text = "-- Tất cả chuyên môn --" } }
+                            .Concat(subCategories.Select(sc => new DropdownItemViewModel { Value = sc.Id.ToString(), Text = sc.Name })).ToList()
+                    })" />
                 </div>
 
                 <div>
@@ -148,6 +164,7 @@
                     </div>
                 }
             }
+            <vc:pagination model="@(ViewBag.Pagination as RMS.Web.Models.PaginationViewModel)" />
         </div>
     </div>
 </div>

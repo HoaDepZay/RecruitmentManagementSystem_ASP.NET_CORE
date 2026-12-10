@@ -152,3 +152,23 @@ public interface ICompanyMemberService
   - `POST /Employer/Member/Invite` -> Mời hoặc thêm thành viên.
   - `POST /Employer/Member/UpdateRole` -> Đổi role.
   - `POST /Employer/Member/Remove` -> Xóa thành viên.
+
+## Quy tắc tài khoản khi được mời, bị gỡ hoặc tự rời công ty
+
+- Mỗi tài khoản chỉ được là thành viên của một công ty tại một thời điểm. Lời mời vào công ty khác bị từ chối và hiển thị tên công ty hiện tại; thành viên cần rời công ty cũ trước.
+- Tài khoản đang có role `CANDIDATE` có thể được thêm vào công ty. Role gốc vẫn là `CANDIDATE`; membership cấp thêm role `EMPLOYER` trong claims khi công ty đã được duyệt. Hồ sơ ứng viên được giữ nguyên, nên người dùng tiếp tục quản lý CV và ứng tuyển.
+- Tài khoản `EMPLOYER` là tài khoản đăng ký/đại diện nhà tuyển dụng nên không được mời làm thành viên công ty khác, kể cả khi dữ liệu cũ không còn membership. Nếu email đã là thành viên cùng công ty thì báo trùng; nếu đang thuộc công ty khác thì báo công ty hiện tại.
+- Thành viên tự rời công ty bằng POST có chống CSRF. Admin chỉ được rời khi công ty còn một Admin khác; nếu là Admin cuối cùng, cần chuyển quyền trước.
+- Khi bản ghi membership cuối cùng bị xóa (do tự rời hoặc Admin gỡ), role chuyển về `CANDIDATE`, hồ sơ ứng viên được giữ lại hoặc khôi phục/tạo tối thiểu, và refresh token bị thu hồi. Cookie employer được kiểm tra lại theo membership thực tế ở request kế tiếp.
+- Nếu dữ liệu cũ còn nhiều membership cho cùng một tài khoản, chỉ chuyển role về `CANDIDATE` sau khi membership cuối cùng bị xóa.
+
+Các quy tắc này xuất phát từ thiết kế `Users.Role` chỉ có một role toàn cục. Nếu sau này cần người dùng thuộc nhiều công ty cùng lúc, cần đổi quyền sang membership theo công ty và cập nhật các controller/authorization dùng `CompanyId`.
+
+| Trạng thái trước khi mời | Kết quả |
+| --- | --- |
+| Email chưa có tài khoản | Tạo tài khoản `EMPLOYER`, hồ sơ hiển thị và membership công ty được chọn |
+| Đã có role `CANDIDATE`, chưa có membership | Giữ role `CANDIDATE`, giữ hồ sơ ứng viên, thêm membership; cấp thêm quyền Employer theo membership |
+| Đã có role `EMPLOYER`, chưa có membership | Từ chối; không dùng tài khoản đăng ký doanh nghiệp làm nhân sự công ty khác |
+| Đã là thành viên công ty được mời | Báo đã là thành viên |
+| Đang là thành viên công ty khác | Từ chối và báo tên công ty hiện tại |
+| Role `EMPLOYER` nhưng chưa có membership | Từ chối: đây là tài khoản đăng ký/đại diện nhà tuyển dụng, không dùng làm nhân sự của công ty khác |

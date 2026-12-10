@@ -20,6 +20,9 @@ namespace RMS.BLL.DTOs
         /// <summary>Lọc theo ngành nghề (tùy chọn)</summary>
         public int? CategoryId { get; set; }
 
+        /// <summary>Lọc theo chuyên môn con (Sub-category, tùy chọn)</summary>
+        public int? SubCategoryId { get; set; }
+
         /// <summary>Lọc theo địa điểm (tùy chọn)</summary>
         public int? LocationId { get; set; }
 
@@ -43,6 +46,9 @@ namespace RMS.BLL.DTOs
 
         public int? CategoryId { get; set; }
         public string CategoryName { get; set; }
+
+        public int? SubCategoryId { get; set; }
+        public string SubCategoryName { get; set; }
 
         public int? LocationId { get; set; }
         public string LocationName { get; set; }

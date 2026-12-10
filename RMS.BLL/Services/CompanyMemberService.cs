@@ -147,29 +147,61 @@ namespace RMS.BLL.Services
                     {
                         return new CompanyMemberResultDto { Success = false, Message = "Tài khoản email này đã là thành viên trong công ty của bạn." };
                     }
-                    return new CompanyMemberResultDto { Success = false, Message = "Tài khoản email này hiện đã thuộc về một công ty khác trong hệ thống." };
+                    var currentCompany = _unitOfWork.Companies.GetById(existingMembership.CompanyId);
+                    var currentCompanyName = currentCompany?.CompanyName ?? "công ty khác";
+                    if (string.Equals(existingUser.Role, "EMPLOYER", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return new CompanyMemberResultDto
+                        {
+                            Success = false,
+                            Message = $"Email này là tài khoản Nhà tuyển dụng của {currentCompanyName}. Tài khoản doanh nghiệp không thể được mời làm thành viên của công ty khác."
+                        };
+                    }
+
+                    return new CompanyMemberResultDto
+                    {
+                        Success = false,
+                        Message = $"Email này đang là thành viên của {currentCompanyName}. Hệ thống chỉ cho phép một công ty trên mỗi tài khoản; thành viên cần rời công ty hiện tại trước khi được mời vào công ty mới."
+                    };
                 }
 
-                // Add to current company
-                existingUser.Role = "EMPLOYER";
-                existingUser.UpdatedAt = DateTime.Now;
-                _unitOfWork.Users.Update(existingUser);
+                if (string.Equals(existingUser.Role, "EMPLOYER", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new CompanyMemberResultDto
+                    {
+                        Success = false,
+                        Message = "Email này là tài khoản Nhà tuyển dụng đã đăng ký doanh nghiệp. Không thể mời tài khoản doanh nghiệp vào làm thành viên của công ty khác; hãy mời email của nhân viên hoặc tài khoản ứng viên."
+                    };
+                }
 
-                // Ensure display name/phone profile exists
+                if (!string.Equals(existingUser.Role, "CANDIDATE", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new CompanyMemberResultDto { Success = false, Message = "Loại tài khoản này không thể được mời làm thành viên công ty." };
+                }
+
+                // Membership grants Employer capabilities; keep the account's Candidate role and profile.
+                // This lets the same person manage their profile and apply for jobs.
                 var existingProfile = _unitOfWork.Candidates.GetAll()
-                    .FirstOrDefault(c => c.UserId == existingUser.Id && !c.IsDeleted);
-                if (existingProfile == null && !string.IsNullOrWhiteSpace(dto.FullName))
+                    .FirstOrDefault(c => c.UserId == existingUser.Id);
+                if (existingProfile == null)
                 {
                     _unitOfWork.Candidates.Add(new Candidate
                     {
                         UserId = existingUser.Id,
-                        FullName = dto.FullName.Trim(),
+                        FullName = string.IsNullOrWhiteSpace(dto.FullName)
+                            ? existingUser.Email.Split('@')[0]
+                            : dto.FullName.Trim(),
                         Phone = dto.Phone?.Trim(),
                         JobSearchStatus = false,
                         IsDeleted = false,
                         CreatedAt = DateTime.Now,
                         UpdatedAt = DateTime.Now
                     });
+                }
+                else if (existingProfile.IsDeleted)
+                {
+                    existingProfile.IsDeleted = false;
+                    existingProfile.UpdatedAt = DateTime.Now;
                 }
 
                 var newMember = new CompanyMember
@@ -391,14 +423,100 @@ namespace RMS.BLL.Services
                 }
             }
 
-            _unitOfWork.CompanyMembers.Remove(targetMember);
-            _unitOfWork.Complete();
+            RemoveMembershipAndNormalizeAccount(targetMember);
 
             return new CompanyMemberResultDto
             {
                 Success = true,
                 Message = "Đã xóa thành viên khỏi công ty thành công."
             };
+        }
+
+        public async Task<CompanyMemberResultDto> LeaveCompanyAsync(int companyId, int userId)
+        {
+            var membership = _unitOfWork.CompanyMembers.GetAll()
+                .FirstOrDefault(m => m.CompanyId == companyId && m.UserId == userId);
+
+            if (membership == null)
+            {
+                return new CompanyMemberResultDto
+                {
+                    Success = false,
+                    Message = "Bạn hiện không còn là thành viên của công ty này."
+                };
+            }
+
+            if (string.Equals(membership.CompanyRole, "ADMIN", StringComparison.OrdinalIgnoreCase))
+            {
+                var adminCount = _unitOfWork.CompanyMembers.GetAll()
+                    .Count(m => m.CompanyId == companyId && string.Equals(m.CompanyRole, "ADMIN", StringComparison.OrdinalIgnoreCase));
+
+                if (adminCount <= 1)
+                {
+                    return new CompanyMemberResultDto
+                    {
+                        Success = false,
+                        Message = "Bạn là ADMIN duy nhất. Hãy chuyển quyền ADMIN cho thành viên khác trước khi rời công ty."
+                    };
+                }
+            }
+
+            var roleAfterLeaving = RemoveMembershipAndNormalizeAccount(membership);
+            var message = string.Equals(roleAfterLeaving, "CANDIDATE", StringComparison.OrdinalIgnoreCase)
+                ? "Bạn đã rời công ty. Tài khoản đã trở về vai trò Ứng viên; hồ sơ cá nhân vẫn được giữ lại."
+                : "Bạn đã rời công ty. Quyền thành viên công ty này đã được thu hồi.";
+
+            return new CompanyMemberResultDto
+            {
+                Success = true,
+                Message = message,
+                Data = roleAfterLeaving
+            };
+        }
+
+        private string RemoveMembershipAndNormalizeAccount(CompanyMember membership)
+        {
+            var hasAnotherCompany = _unitOfWork.CompanyMembers.GetAll()
+                .Any(m => m.UserId == membership.UserId && m.CompanyId != membership.CompanyId);
+            var user = _unitOfWork.Users.GetById(membership.UserId);
+
+            _unitOfWork.CompanyMembers.Remove(membership);
+
+            if (!hasAnotherCompany && user != null && !string.Equals(user.Role, "ADMIN", StringComparison.OrdinalIgnoreCase))
+            {
+                user.Role = "CANDIDATE";
+                user.UpdatedAt = DateTime.Now;
+
+                var candidateProfile = _unitOfWork.Candidates.GetAll()
+                    .FirstOrDefault(candidate => candidate.UserId == user.Id);
+
+                if (candidateProfile == null)
+                {
+                    _unitOfWork.Candidates.Add(new Candidate
+                    {
+                        UserId = user.Id,
+                        FullName = user.Email?.Split('@').FirstOrDefault() ?? "Ứng viên",
+                        JobSearchStatus = false,
+                        IsDeleted = false,
+                        CreatedAt = DateTime.Now,
+                        UpdatedAt = DateTime.Now
+                    });
+                }
+                else if (candidateProfile.IsDeleted)
+                {
+                    candidateProfile.IsDeleted = false;
+                    candidateProfile.UpdatedAt = DateTime.Now;
+                }
+            }
+
+            foreach (var refreshToken in _unitOfWork.UserRefreshTokens.GetAll()
+                         .Where(token => token.UserId == membership.UserId && !token.IsRevoked))
+            {
+                refreshToken.IsRevoked = true;
+            }
+
+            _unitOfWork.Complete();
+            return user?.Role ?? "CANDIDATE";
         }
 
         private static int GetRolePriority(string role)

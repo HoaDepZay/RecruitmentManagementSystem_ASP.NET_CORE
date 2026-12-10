@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using RMS.BLL.DTOs;
 using RMS.BLL.Services;
 using RMS.Core.Interfaces;
+using RMS.Web.Helpers;
 
 namespace RMS.Web.Areas.Employer.Controllers
 {
@@ -24,7 +25,7 @@ namespace RMS.Web.Areas.Employer.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(int page = 1)
         {
             var (userId, companyId, currentRole) = GetUserCompanyContext();
             if (companyId == 0)
@@ -35,12 +36,15 @@ namespace RMS.Web.Areas.Employer.Controllers
 
             var company = _unitOfWork.Companies.GetById(companyId);
             var members = await _memberService.GetCompanyMembersAsync(companyId, userId);
+            var (pagedMembers, pagination) = PaginationHelper.Paginate(members, page, 12, "blue");
 
             ViewBag.Company = company;
             ViewBag.CurrentRole = currentRole;
             ViewBag.CurrentUserId = userId;
+            ViewBag.TotalCount = members.Count;
+            ViewBag.Pagination = pagination;
 
-            return View(members);
+            return View(pagedMembers);
         }
 
         [HttpPost]
@@ -129,6 +133,31 @@ namespace RMS.Web.Areas.Employer.Controllers
             }
 
             return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Leave()
+        {
+            var (userId, companyId, _) = GetUserCompanyContext();
+            if (userId <= 0 || companyId <= 0)
+            {
+                TempData["Error"] = "Không tìm thấy thông tin thành viên hoặc công ty.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var result = await _memberService.LeaveCompanyAsync(companyId, userId);
+            if (!result.Success)
+            {
+                TempData["Error"] = result.Message;
+                return RedirectToAction(nameof(Index));
+            }
+
+            TempData["Success"] = result.Message;
+            var user = _unitOfWork.Users.GetById(userId);
+            return string.Equals(user?.Role, "CANDIDATE", StringComparison.OrdinalIgnoreCase)
+                ? Redirect("/Candidate/Dashboard")
+                : Redirect("/Employer/Dashboard");
         }
 
         private (int userId, int companyId, string currentRole) GetUserCompanyContext()

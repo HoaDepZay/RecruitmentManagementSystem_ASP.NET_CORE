@@ -36,6 +36,9 @@ namespace RMS.Core.Entities
         /// <summary>Lọc theo ngành nghề (tùy chọn)</summary>
         public int? CategoryId { get; set; }
 
+        /// <summary>Lọc theo chuyên môn con (Sub-category, tùy chọn)</summary>
+        public int? SubCategoryId { get; set; }
+
         /// <summary>Lọc theo địa điểm (tùy chọn)</summary>
         public int? LocationId { get; set; }
 
@@ -60,6 +63,9 @@ namespace RMS.Core.Entities
 
         [ForeignKey("CategoryId")]
         public virtual Category Category { get; set; }
+
+        [ForeignKey("SubCategoryId")]
+        public virtual SubCategory SubCategory { get; set; }
 
         [ForeignKey("LocationId")]
         public virtual Location Location { get; set; }
