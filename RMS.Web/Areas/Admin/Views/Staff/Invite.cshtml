@@ -1,0 +1,148 @@
+@model RMS.BLL.DTOs.InviteStaffDto
+@using RMS.BLL.DTOs
+@using RMS.Core.Entities
+@using System.Text.Json
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Mời nhân viên NexusTalent";
+    var groups = ViewBag.Groups as List<PermissionGroupDto> ?? new List<PermissionGroupDto>();
+    var perms = ViewBag.Permissions as List<Permission> ?? new List<Permission>();
+    var groupPermsMap = groups.ToDictionary(
+        g => g.Id,
+        g => g.Items.Select(i => new { id = i.PermissionId, canDelegate = i.CanDelegate }).ToList()
+    );
+}
+
+<div class="space-y-6" x-data='{
+    selectedGroupIds: [],
+    groupMap: @Html.Raw(JsonSerializer.Serialize(groupPermsMap)),
+    isFromGroup(permId) {
+        return this.selectedGroupIds.some(gid => {
+            const items = this.groupMap[gid] || [];
+            return items.some(it => it.id === permId);
+        });
+    },
+    isDelegateFromGroup(permId) {
+        return this.selectedGroupIds.some(gid => {
+            const items = this.groupMap[gid] || [];
+            return items.some(it => it.id === permId && it.canDelegate);
+        });
+    }
+}'>
+    <a href="/Admin/Staff" class="inline-flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-indigo-600 transition">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        <span>Quay lại Danh sách Nhân sự</span>
+    </a>
+
+    <vc:flash-alert />
+
+    <div class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200/80 shadow-xs space-y-6">
+        <div>
+            <h1 class="text-xl font-black text-slate-900 flex items-center gap-2">
+                <i data-lucide="user-plus" class="w-6 h-6 text-indigo-600"></i>
+                <span>Mời Nhân viên Nội bộ NexusTalent</span>
+            </h1>
+            <p class="text-xs text-slate-500 mt-1">
+                Hệ thống sẽ gửi email kèm liên kết kích hoạt (hiệu lực <b>48 giờ</b>). Lưu ý: Không thể mời email đang thuộc tài khoản Nhà tuyển dụng hoặc Ứng viên.
+            </p>
+        </div>
+
+        <form method="POST" action="/Admin/Staff/Invite" class="space-y-6">
+            @Html.AntiForgeryToken()
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Email nhân viên *</label>
+                    <input type="email" name="Email" value="@Model.Email" required placeholder="nhanvien@nexustalent.vn"
+                           class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Họ và tên *</label>
+                    <input type="text" name="FullName" value="@Model.FullName" required placeholder="Nguyễn Văn A"
+                           class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Ghi chú bộ phận (tham khảo)</label>
+                    <input type="text" name="DepartmentNote" value="@Model.DepartmentNote" placeholder="VD: Team Kiểm duyệt / Growth"
+                           class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-indigo-500" />
+                </div>
+            </div>
+
+            <!-- Nhóm quyền ban đầu -->
+            <div class="space-y-3 pt-4 border-t border-slate-100">
+                <h2 class="text-sm font-bold text-slate-900">1. Chọn Nhóm quyền ban đầu</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    @foreach (var g in groups.Where(x => x.IsActive))
+                    {
+                        <label class="flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition"
+                               :class="selectedGroupIds.includes(@g.Id) ? 'border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-200' : 'border-slate-200 hover:border-indigo-300'">
+                            <input type="checkbox" name="GroupIds" value="@g.Id" x-model.number="selectedGroupIds" class="mt-0.5 rounded text-indigo-600 focus:ring-indigo-500" />
+                            <div>
+                                <p class="text-xs font-bold text-slate-900">@g.Name</p>
+                                <p class="text-[11px] text-slate-500 mt-0.5">@g.Description (@g.Items.Count quyền)</p>
+                            </div>
+                        </label>
+                    }
+                </div>
+            </div>
+
+            <!-- Quyền lẻ ban đầu + CanDelegate -->
+            <div class="space-y-3 pt-4 border-t border-slate-100">
+                <h2 class="text-sm font-bold text-slate-900">2. Quyền lẻ bổ sung &amp; Quyền Ủy quyền (tùy chọn)</h2>
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase">
+                            <tr>
+                                <th class="p-3">Cụm</th>
+                                <th class="p-3">Quyền</th>
+                                <th class="p-3 text-center">Cấp quyền</th>
+                                <th class="p-3 text-center">Cho phép ủy quyền (CanDelegate)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach (var p in perms)
+                            {
+                                <tr class="transition-colors" :class="isFromGroup(@p.Id) ? 'bg-indigo-50/40' : 'hover:bg-slate-50/60'">
+                                    <td class="p-3 font-mono text-[11px] text-slate-500">@p.ModuleGroup</td>
+                                    <td class="p-3">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="font-bold text-slate-900">@p.Name</span>
+                                            <template x-if="isFromGroup(@p.Id)">
+                                                <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-bold">Từ nhóm đã chọn</span>
+                                            </template>
+                                        </div>
+                                        <span class="block text-[11px] text-slate-400 font-mono">@p.Code</span>
+                                    </td>
+                                    <td class="p-3 text-center">
+                                        <template x-if="isFromGroup(@p.Id)">
+                                            <input type="checkbox" checked disabled class="rounded text-indigo-600 opacity-75 cursor-not-allowed" title="Quyền này đã có trong nhóm quyền bạn chọn" />
+                                        </template>
+                                        <template x-if="!isFromGroup(@p.Id)">
+                                            <input type="checkbox" name="PermissionIds" value="@p.Id" class="rounded text-indigo-600 focus:ring-indigo-500" />
+                                        </template>
+                                    </td>
+                                    <td class="p-3 text-center">
+                                        <template x-if="isDelegateFromGroup(@p.Id)">
+                                            <input type="checkbox" checked disabled class="rounded text-amber-600 opacity-75 cursor-not-allowed" title="Đã bật ủy quyền trong nhóm" />
+                                        </template>
+                                        <template x-if="!isDelegateFromGroup(@p.Id)">
+                                            <input type="checkbox" name="DelegatablePermissionIds" value="@p.Id" class="rounded text-amber-600 focus:ring-amber-500" />
+                                        </template>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3 pt-4 border-t border-slate-100">
+                <a href="/Admin/Staff" class="px-5 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">Hủy</a>
+                <button type="submit" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    <span>Gửi Email Mời Nhân viên</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

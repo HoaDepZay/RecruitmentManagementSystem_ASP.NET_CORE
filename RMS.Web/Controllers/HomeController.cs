@@ -90,7 +90,7 @@ namespace RMS.Web.Controllers
                         LevelName = levelName,
                         Deadline = j.Deadline,
                         IsSaved = savedJobIds.Contains(j.Id),
-                        IsHot = !j.IsSalaryAgreement && j.SalaryMax.HasValue && j.SalaryMax.Value >= 40000000m,
+                        IsHot = false,
                         Variant = "compact"
                     };
                 })
@@ -174,12 +174,13 @@ namespace RMS.Web.Controllers
                     LevelName = j.LevelName,
                     Deadline = j.Deadline,
                     IsSaved = j.IsSaved,
-                    IsHot = j.IsHot || bestPlacements.ContainsKey(j.Id),
+                    IsHot = bestPlacements.ContainsKey(j.Id),
                     BadgeText = bestPlacements.ContainsKey(j.Id) ? bestPlacements[j.Id].BadgeText : null,
                     BadgeColor = bestPlacements.ContainsKey(j.Id) ? bestPlacements[j.Id].BadgeColor : null,
                     Variant = j.Variant
                 })
-                .OrderByDescending(j => bestPlacements.ContainsKey(j.Id) ? bestPlacements[j.Id].Priority : 0)
+                .OrderByDescending(j => bestPlacements.ContainsKey(j.Id) ? 1 : 0)
+                .ThenByDescending(j => bestPlacements.ContainsKey(j.Id) ? bestPlacements[j.Id].Priority : 0)
                 .ThenByDescending(j => j.Id)
                 .ToList();
 
@@ -201,12 +202,13 @@ namespace RMS.Web.Controllers
                     LevelName = j.LevelName,
                     Deadline = j.Deadline,
                     IsSaved = j.IsSaved,
-                    IsHot = j.IsHot || attrPlacements.ContainsKey(j.Id),
+                    IsHot = attrPlacements.ContainsKey(j.Id),
                     BadgeText = attrPlacements.ContainsKey(j.Id) ? attrPlacements[j.Id].BadgeText : null,
                     BadgeColor = attrPlacements.ContainsKey(j.Id) ? attrPlacements[j.Id].BadgeColor : null,
                     Variant = j.Variant
                 })
-                .OrderByDescending(j => attrPlacements.ContainsKey(j.Id) ? attrPlacements[j.Id].Priority : 0)
+                .OrderByDescending(j => attrPlacements.ContainsKey(j.Id) ? 1 : 0)
+                .ThenByDescending(j => attrPlacements.ContainsKey(j.Id) ? attrPlacements[j.Id].Priority : 0)
                 .ThenByDescending(j => j.SalaryMax ?? 0)
                 .ThenByDescending(j => j.Id)
                 .ToList();
@@ -227,7 +229,8 @@ namespace RMS.Web.Controllers
                     }
                     return c;
                 })
-                .OrderByDescending(c => topBrandPlacements.ContainsKey(c.Id) ? topBrandPlacements[c.Id].Priority : 0)
+                .OrderByDescending(c => topBrandPlacements.ContainsKey(c.Id) ? 1 : 0)
+                .ThenByDescending(c => topBrandPlacements.ContainsKey(c.Id) ? topBrandPlacements[c.Id].Priority : 0)
                 .ThenByDescending(c => c.ActiveJobsCount)
                 .ThenByDescending(c => c.TotalReviews)
                 .ToList();
@@ -235,7 +238,8 @@ namespace RMS.Web.Controllers
             var featuredBrandPlacements = _curationService.GetEffectiveCompanyPlacementsBySection("COMPANY_FEATURED");
             var spotlightCompanies = companyCards
                 .Where(c => !string.IsNullOrEmpty(c.LogoUrl))
-                .OrderByDescending(c => featuredBrandPlacements.ContainsKey(c.Id) ? featuredBrandPlacements[c.Id].Priority : 0)
+                .OrderByDescending(c => featuredBrandPlacements.ContainsKey(c.Id) ? 1 : 0)
+                .ThenByDescending(c => featuredBrandPlacements.ContainsKey(c.Id) ? featuredBrandPlacements[c.Id].Priority : 0)
                 .ThenByDescending(c => c.ActiveJobsCount)
                 .ThenByDescending(c => c.TotalReviews)
                 .ToList();

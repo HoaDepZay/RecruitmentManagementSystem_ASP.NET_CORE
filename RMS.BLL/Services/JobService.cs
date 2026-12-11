@@ -132,6 +132,7 @@ namespace RMS.BLL.Services
                 SalaryMax = job.SalaryMax,
                 IsSalaryAgreement = job.IsSalaryAgreement,
                 JobDescription = job.JobDescription,
+                Requirements = job.Requirements,
                 Benefits = job.Benefits,
                 Status = job.Status,
                 EducationLevel = job.EducationLevel,
@@ -220,6 +221,7 @@ namespace RMS.BLL.Services
                 SalaryMax = dto.IsSalaryAgreement ? null : dto.SalaryMax,
                 IsSalaryAgreement = dto.IsSalaryAgreement,
                 JobDescription = dto.JobDescription,
+                Requirements = dto.Requirements,
                 Benefits = dto.Benefits,
                 EducationLevel = dto.EducationLevel,
                 ExperienceRequired = dto.ExperienceRequired,
@@ -328,6 +330,7 @@ namespace RMS.BLL.Services
             job.SalaryMax = dto.IsSalaryAgreement ? null : dto.SalaryMax;
             job.IsSalaryAgreement = dto.IsSalaryAgreement;
             job.JobDescription = dto.JobDescription;
+            job.Requirements = dto.Requirements;
             job.Benefits = dto.Benefits;
             job.EducationLevel = dto.EducationLevel;
             job.ExperienceRequired = dto.ExperienceRequired;
@@ -510,10 +513,16 @@ namespace RMS.BLL.Services
                 jobs = jobs.Where(j => matchingJobIds.Contains(j.Id)).ToList();
             }
 
-            if (filter.SubCategoryId.HasValue)
+            if (filter.SubCategoryId.HasValue || (filter.SubCategoryIds != null && filter.SubCategoryIds.Any()))
             {
+                var targetSubIds = new HashSet<int>();
+                if (filter.SubCategoryId.HasValue) targetSubIds.Add(filter.SubCategoryId.Value);
+                if (filter.SubCategoryIds != null)
+                {
+                    foreach (var sid in filter.SubCategoryIds) targetSubIds.Add(sid);
+                }
                 var matchingSubJobIds = _unitOfWork.JobSubCategories.GetAll()
-                    .Where(jsc => jsc.SubCategoryId == filter.SubCategoryId.Value)
+                    .Where(jsc => targetSubIds.Contains(jsc.SubCategoryId))
                     .Select(jsc => jsc.JobId)
                     .ToHashSet();
                 jobs = jobs.Where(j => matchingSubJobIds.Contains(j.Id)).ToList();
@@ -538,6 +547,11 @@ namespace RMS.BLL.Services
                 jobs = jobs.Where(j => j.JobType.Equals(filter.JobType, StringComparison.OrdinalIgnoreCase)).ToList();
             }
 
+            if (filter.SalaryMin.HasValue && filter.SalaryMin.Value > 0)
+            {
+                jobs = jobs.Where(j => !j.IsSalaryAgreement && ((j.SalaryMax.HasValue && j.SalaryMax.Value >= filter.SalaryMin.Value) || (j.SalaryMin.HasValue && j.SalaryMin.Value >= filter.SalaryMin.Value))).ToList();
+            }
+
             // Pagination with SEARCH_JOB_TOP priority ranking
             var now = DateTime.Now;
             var topSectionId = _unitOfWork.PlacementSections.GetAll()
@@ -554,9 +568,17 @@ namespace RMS.BLL.Services
 
             filter.TotalCount = jobs.Count;
             if (filter.Page < 1) filter.Page = 1;
-            var pagedJobs = jobs
-                .OrderByDescending(j => topPriorities.ContainsKey(j.Id) ? topPriorities[j.Id] : 0)
-                .ThenByDescending(j => j.CreatedAt)
+
+            IEnumerable<Job> ordered = (filter.SortBy ?? "priority").ToLowerInvariant() switch
+            {
+                "newest" => jobs.OrderByDescending(j => j.CreatedAt),
+                "salary_desc" => jobs.OrderByDescending(j => j.IsSalaryAgreement ? -1m : (j.SalaryMax ?? j.SalaryMin ?? 0m)).ThenByDescending(j => j.CreatedAt),
+                _ => jobs.OrderByDescending(j => topPriorities.ContainsKey(j.Id) ? 1 : 0)
+                         .ThenByDescending(j => topPriorities.ContainsKey(j.Id) ? topPriorities[j.Id] : 0)
+                         .ThenByDescending(j => j.CreatedAt)
+            };
+
+            var pagedJobs = ordered
                 .Skip((filter.Page - 1) * filter.PageSize)
                 .Take(filter.PageSize)
                 .ToList();
@@ -594,6 +616,7 @@ namespace RMS.BLL.Services
                     SalaryMax = j.SalaryMax,
                     IsSalaryAgreement = j.IsSalaryAgreement,
                     JobDescription = j.JobDescription,
+                    Requirements = j.Requirements,
                     Benefits = j.Benefits,
                     Status = j.Status,
                     CreatedAt = j.CreatedAt,
@@ -667,6 +690,7 @@ namespace RMS.BLL.Services
                 SalaryMax = job.SalaryMax,
                 IsSalaryAgreement = job.IsSalaryAgreement,
                 JobDescription = job.JobDescription,
+                Requirements = job.Requirements,
                 Benefits = job.Benefits,
                 Status = job.Status,
                 EducationLevel = job.EducationLevel,

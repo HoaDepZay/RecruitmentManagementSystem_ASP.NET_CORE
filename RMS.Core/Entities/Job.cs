@@ -44,6 +44,8 @@ namespace RMS.Core.Entities
         [Required]
         public string JobDescription { get; set; }
 
+        public string Requirements { get; set; }
+
         [Required]
         public string Benefits { get; set; }
 

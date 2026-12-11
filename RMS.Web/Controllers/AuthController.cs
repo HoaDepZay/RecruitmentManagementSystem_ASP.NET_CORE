@@ -20,17 +20,20 @@ namespace RMS.Web.Controllers
         private readonly IAuthService _authService;
         private readonly IAuthenticationSchemeProvider _schemeProvider;
         private readonly ITaxCodeLookupService _taxLookupService;
+        private readonly IStaffService _staffService;
 
         public AuthController(
             IUnitOfWork unitOfWork,
             IAuthService authService,
             IAuthenticationSchemeProvider schemeProvider,
-            ITaxCodeLookupService taxLookupService)
+            ITaxCodeLookupService taxLookupService,
+            IStaffService staffService)
         {
             _unitOfWork = unitOfWork;
             _authService = authService;
             _schemeProvider = schemeProvider;
             _taxLookupService = taxLookupService;
+            _staffService = staffService;
         }
 
         [HttpGet]
@@ -352,6 +355,54 @@ namespace RMS.Web.Controllers
                 ViewBag.Step = "VerifyOtp";
             }
             return View("ForgotPassword");
+        }
+
+        [HttpGet]
+        public IActionResult AcceptStaffInvite(string token)
+        {
+            var inv = _staffService.GetValidInvitationByToken(token);
+            if (inv == null)
+            {
+                ViewBag.Error = "Liên kết mời nhân viên không hợp lệ hoặc đã hết hạn (quá 48 giờ). Vui lòng liên hệ Quản trị viên gửi lại lời mời.";
+                return View();
+            }
+
+            ViewBag.Token = token;
+            ViewBag.Email = inv.Email;
+            ViewBag.FullName = inv.FullName;
+            ViewBag.ExpiresAt = inv.ExpiresAt;
+            return View();
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public IActionResult AcceptStaffInvite(string token, string fullName, string phone, string password, string confirmPassword)
+        {
+            if (password != confirmPassword)
+            {
+                var inv = _staffService.GetValidInvitationByToken(token);
+                ViewBag.Error = "Mật khẩu xác nhận không khớp.";
+                ViewBag.Token = token;
+                ViewBag.Email = inv?.Email;
+                ViewBag.FullName = fullName;
+                ViewBag.ExpiresAt = inv?.ExpiresAt;
+                return View();
+            }
+
+            var result = _staffService.AcceptInvitation(token, fullName, phone, password);
+            if (!result.Success)
+            {
+                var inv = _staffService.GetValidInvitationByToken(token);
+                ViewBag.Error = result.Message;
+                ViewBag.Token = token;
+                ViewBag.Email = inv?.Email;
+                ViewBag.FullName = fullName;
+                ViewBag.ExpiresAt = inv?.ExpiresAt;
+                return View();
+            }
+
+            ViewBag.Success = result.Message;
+            return View("Login");
         }
 
         [HttpGet]

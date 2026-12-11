@@ -20,6 +20,7 @@
     isFollowing: @(isFollowing ? "true" : "false"),
     followerCount: @followerCount,
     showReviewModal: false,
+    showReportModal: false,
     rating: @(candidateReview?.Rating ?? 5),
     title: '@(candidateReview?.Title ?? "")',
     content: '@(candidateReview?.Content ?? "")',
@@ -102,6 +103,12 @@
                         <span>@(candidateReview == null ? "Viết đánh giá" : "Sửa đánh giá của bạn")</span>
                     </a>
                 }
+
+                <button type="button" @@click="showReportModal = true"
+                        class="px-4 py-2.5 rounded-xl font-bold text-sm border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 transition flex items-center gap-1.5">
+                    <i data-lucide="flag" class="w-4 h-4"></i>
+                    <span>Báo cáo</span>
+                </button>
             </div>
         </div>
 
@@ -295,4 +302,6 @@
 
         <vc:company-detail-sidebar model="Model" />
     </div>
+
+    <partial name="_ReportTargetModal" view-data='new ViewDataDictionary(ViewData) { { "ReportTargetType", "COMPANY" }, { "ReportTargetId", Model.Id }, { "ReportTargetTitle", Model.CompanyName } }' />
 </div>

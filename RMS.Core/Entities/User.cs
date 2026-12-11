@@ -42,6 +42,10 @@ namespace RMS.Core.Entities
         [MaxLength(20)]
         public string Status { get; set; } // 'ACTIVE', 'INACTIVE', 'BLOCKED'
 
+        public bool IsInternalStaff { get; set; }
+
+        public bool IsSuperAdmin { get; set; }
+
         public bool IsDeleted { get; set; }
 
         public DateTime CreatedAt { get; set; }

@@ -194,27 +194,27 @@
                     <span>2. Phân loại Ngành nghề & Địa điểm làm việc</span>
                 </h3>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="space-y-6">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Ngành nghề &amp; Chuyên môn con (Sub-categories)</label>
-                        <div class="space-y-3 max-h-72 overflow-y-auto p-3.5 border border-slate-200 rounded-xl bg-slate-50/50">
+                        <div class="space-y-4 max-h-96 overflow-y-auto p-4 border border-slate-200 rounded-xl bg-slate-50/50">
                             @foreach (var cat in categories)
                             {
                                 var isChecked = Model.CategoryIds != null && Model.CategoryIds.Contains(cat.Id);
                                 var catSubs = subCategories.Where(s => s.CategoryId == cat.Id).ToList();
-                                <div class="space-y-1.5 pb-2 border-b border-slate-200/60 last:border-b-0 last:pb-0">
+                                <div class="space-y-2 pb-3 border-b border-slate-200/60 last:border-b-0 last:pb-0">
                                     <label class="flex items-center gap-2.5 text-sm font-bold text-slate-800 hover:text-blue-600 cursor-pointer">
                                         <input type="checkbox" name="CategoryIds" value="@cat.Id" checked="@isChecked" class="w-4 h-4 text-blue-600 rounded" />
                                         <span>@cat.Name</span>
                                     </label>
                                     @if (catSubs.Any())
                                     {
-                                        <div class="pl-6 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                        <div class="pl-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                             @foreach (var sub in catSubs)
                                             {
                                                 var isSubChecked = Model.SubCategoryIds != null && Model.SubCategoryIds.Contains(sub.Id);
                                                 <label class="flex items-center gap-2 text-xs text-slate-600 hover:text-blue-600 cursor-pointer">
-                                                    <input type="checkbox" name="SubCategoryIds" value="@sub.Id" checked="@isSubChecked" class="w-3.5 h-3.5 text-blue-600 rounded" />
+                                                    <input type="checkbox" name="SubCategoryIds" value="@sub.Id" checked="@isSubChecked" class="w-3.5 h-3.5 text-blue-600 rounded shrink-0" />
                                                     <span class="truncate" title="@sub.Name">@sub.Name</span>
                                                 </label>
                                             }
@@ -236,7 +236,7 @@
                         </div>
                     </div>
 
-                    <div class="space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
                         <div class="relative" x-on:click.outside="openProvince = false">
                             <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tỉnh / Thành phố (Bộ địa chỉ mới VN)</label>
                             <input type="hidden" name="WorkProvince" :value="selectedProvince" />
@@ -310,14 +310,20 @@
 
                 <div class="space-y-4">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Mô tả công việc & Yêu cầu ứng viên <span class="text-rose-500">*</span></label>
-                        <textarea name="JobDescription" rows="8" required placeholder="- Mô tả trách nhiệm công việc...&#10;- Yêu cầu kỹ năng, kinh nghiệm..."
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Mô tả công việc <span class="text-rose-500">*</span></label>
+                        <textarea name="JobDescription" rows="6" required placeholder="- Mô tả trách nhiệm công việc hằng ngày...&#10;- Dự án hoặc sản phẩm sẽ tham gia..."
                                   class="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 outline-none transition">@Model.JobDescription</textarea>
                     </div>
 
                     <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Yêu cầu ứng viên <span class="text-rose-500">*</span></label>
+                        <textarea name="Requirements" rows="6" required placeholder="- Trình độ chuyên môn, kỹ năng bắt buộc...&#10;- Kinh nghiệm thực tế, kỹ năng mềm hoặc ngoại ngữ..."
+                                  class="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 outline-none transition">@Model.Requirements</textarea>
+                    </div>
+
+                    <div>
                         <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Chế độ đãi ngộ & Quyền lợi <span class="text-rose-500">*</span></label>
-                        <textarea name="Benefits" rows="6" required placeholder="- Thưởng tháng 13, thưởng hiệu suất...&#10;- Bảo hiểm sức khỏe cao cấp...&#10;- Môi trường làm việc năng động, lộ trình thăng tiến rõ ràng..."
+                        <textarea name="Benefits" rows="5" required placeholder="- Thưởng tháng 13, thưởng hiệu suất...&#10;- Bảo hiểm sức khỏe cao cấp...&#10;- Môi trường làm việc năng động, lộ trình thăng tiến rõ ràng..."
                                   class="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500/30 focus:border-blue-600 outline-none transition">@Model.Benefits</textarea>
                     </div>
                 </div>

@@ -19,17 +19,20 @@ namespace RMS.Web.Controllers
         private readonly ICompanyReviewService _reviewService;
         private readonly IFollowCompanyService _followService;
         private readonly ICurationService _curationService;
+        private readonly ITrustSafetyService _trustSafetyService;
 
         public CompanyController(
             IUnitOfWork unitOfWork,
             ICompanyReviewService reviewService,
             IFollowCompanyService followService,
-            ICurationService curationService)
+            ICurationService curationService,
+            ITrustSafetyService trustSafetyService)
         {
             _unitOfWork = unitOfWork;
             _reviewService = reviewService;
             _followService = followService;
             _curationService = curationService;
+            _trustSafetyService = trustSafetyService;
         }
 
         // GET: /Company
@@ -82,7 +85,7 @@ namespace RMS.Web.Controllers
         public async Task<IActionResult> Detail(int id)
         {
             var company = _unitOfWork.Companies.GetById(id);
-            if (company == null || company.IsDeleted)
+            if (company == null || company.IsDeleted || string.Equals(company.Status, "UNDER_REVIEW", StringComparison.OrdinalIgnoreCase) || string.Equals(company.Status, "BLOCKED", StringComparison.OrdinalIgnoreCase))
             {
                 return NotFound();
             }
@@ -138,7 +141,61 @@ namespace RMS.Web.Controllers
             ViewBag.Reviews = reviews;
             ViewBag.CandidateId = candidateId;
 
+            var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            int? currentUserId = int.TryParse(userIdStr, out var uid) ? uid : (int?)null;
+            ViewBag.ReportEligibility = await _trustSafetyService.CheckReportEligibilityAsync(currentUserId, "COMPANY", id);
+            ViewBag.ReportReasons = _trustSafetyService.GetReasonCatalog();
+
             return View(company);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Report(int companyId, string reason, string description, string? suspectContact, List<Microsoft.AspNetCore.Http.IFormFile>? evidenceFiles)
+        {
+            var userIdStr = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (!int.TryParse(userIdStr, out var userId) || userId <= 0)
+            {
+                var msg = "Vui lòng đăng nhập tài khoản Ứng viên (đã ứng tuyển vào doanh nghiệp trong 7 ngày gần nhất) để gửi báo cáo.";
+                if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+                    return Json(new { success = false, message = msg });
+                TempData["Error"] = msg;
+                return RedirectToAction(nameof(Detail), new { id = companyId });
+            }
+
+            var inputs = new List<EvidenceUploadInput>();
+            if (evidenceFiles != null)
+            {
+                foreach (var file in evidenceFiles.Take(5))
+                {
+                    if (file != null && file.Length > 0)
+                    {
+                        inputs.Add(new EvidenceUploadInput
+                        {
+                            Stream = file.OpenReadStream(),
+                            FileName = file.FileName,
+                            ContentType = file.ContentType,
+                            Length = file.Length
+                        });
+                    }
+                }
+            }
+
+            var (success, message, _) = await _trustSafetyService.SubmitReportAsync(userId, new SubmitReportRequestDto
+            {
+                TargetType = "COMPANY",
+                TargetId = companyId,
+                Reason = reason,
+                Description = description,
+                SuspectContact = suspectContact,
+                EvidenceFiles = inputs
+            });
+
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+                return Json(new { success, message });
+
+            TempData[success ? "Success" : "Error"] = message;
+            return RedirectToAction(nameof(Detail), new { id = companyId });
         }
 
         private int GetCurrentCandidateId()

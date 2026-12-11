@@ -43,6 +43,14 @@ namespace RMS.BLL.Services
             _unitOfWork = unitOfWork;
         }
 
+        private static DateTime? NormalizeEndAt(DateTime? endAt)
+        {
+            if (!endAt.HasValue) return null;
+            return endAt.Value.TimeOfDay == TimeSpan.Zero
+                ? endAt.Value.Date.AddDays(1).AddSeconds(-1)
+                : endAt.Value;
+        }
+
         public List<PlacementSectionDto> GetAllSections()
         {
             var now = DateTime.Now;
@@ -202,7 +210,7 @@ namespace RMS.BLL.Services
                 existing.BadgeText = string.IsNullOrWhiteSpace(dto.BadgeText) ? null : dto.BadgeText.Trim();
                 existing.BadgeColor = string.IsNullOrWhiteSpace(dto.BadgeColor) ? "emerald" : dto.BadgeColor.Trim();
                 existing.StartAt = dto.StartAt;
-                existing.EndAt = dto.EndAt;
+                existing.EndAt = NormalizeEndAt(dto.EndAt);
                 existing.IsActive = true;
                 existing.Source = source;
                 existing.CreatedByUserId = adminUserId;
@@ -220,7 +228,7 @@ namespace RMS.BLL.Services
                 BadgeColor = string.IsNullOrWhiteSpace(dto.BadgeColor) ? "emerald" : dto.BadgeColor.Trim(),
                 Source = source,
                 StartAt = dto.StartAt,
-                EndAt = dto.EndAt,
+                EndAt = NormalizeEndAt(dto.EndAt),
                 IsActive = true,
                 CreatedByUserId = adminUserId,
                 CreatedAt = DateTime.Now
@@ -248,7 +256,7 @@ namespace RMS.BLL.Services
             entity.Priority = dto.Priority;
             entity.BadgeText = string.IsNullOrWhiteSpace(dto.BadgeText) ? null : dto.BadgeText.Trim();
             entity.BadgeColor = string.IsNullOrWhiteSpace(dto.BadgeColor) ? "rose" : dto.BadgeColor.Trim();
-            entity.EndAt = dto.EndAt;
+            entity.EndAt = NormalizeEndAt(dto.EndAt);
             _unitOfWork.JobPlacements.Update(entity);
             _unitOfWork.Complete();
             return ServiceResult<bool>.Ok(true, $"Đã cập nhật đề xuất tin \"{job.Title}\".");
@@ -260,7 +268,7 @@ namespace RMS.BLL.Services
             if (entity == null) return ServiceResult<bool>.Fail("Không tìm thấy mục đề xuất.");
 
             entity.Priority = priority;
-            entity.EndAt = endAt;
+            entity.EndAt = NormalizeEndAt(endAt);
             entity.BadgeText = string.IsNullOrWhiteSpace(badgeText) ? null : badgeText.Trim();
             entity.BadgeColor = string.IsNullOrWhiteSpace(badgeColor) ? "emerald" : badgeColor.Trim();
             entity.IsActive = isActive;
@@ -298,7 +306,7 @@ namespace RMS.BLL.Services
                 existing.Priority = dto.Priority;
                 existing.BadgeText = string.IsNullOrWhiteSpace(dto.BadgeText) ? null : dto.BadgeText.Trim();
                 existing.StartAt = dto.StartAt;
-                existing.EndAt = dto.EndAt;
+                existing.EndAt = NormalizeEndAt(dto.EndAt);
                 existing.IsActive = true;
                 existing.Source = source;
                 existing.CreatedByUserId = adminUserId;
@@ -315,7 +323,7 @@ namespace RMS.BLL.Services
                 BadgeText = string.IsNullOrWhiteSpace(dto.BadgeText) ? null : dto.BadgeText.Trim(),
                 Source = source,
                 StartAt = dto.StartAt,
-                EndAt = dto.EndAt,
+                EndAt = NormalizeEndAt(dto.EndAt),
                 IsActive = true,
                 CreatedByUserId = adminUserId,
                 CreatedAt = DateTime.Now
@@ -342,7 +350,7 @@ namespace RMS.BLL.Services
             entity.SectionId = dto.SectionId;
             entity.Priority = dto.Priority;
             entity.BadgeText = string.IsNullOrWhiteSpace(dto.BadgeText) ? null : dto.BadgeText.Trim();
-            entity.EndAt = dto.EndAt;
+            entity.EndAt = NormalizeEndAt(dto.EndAt);
             _unitOfWork.CompanyPlacements.Update(entity);
             _unitOfWork.Complete();
             return ServiceResult<bool>.Ok(true, $"Đã cập nhật đề xuất công ty \"{comp.CompanyName}\".");
@@ -353,7 +361,7 @@ namespace RMS.BLL.Services
             var entity = _unitOfWork.CompanyPlacements.GetById(id);
             if (entity == null) return ServiceResult<bool>.Fail("Không tìm thấy mục đề xuất.");
             entity.Priority = priority;
-            entity.EndAt = endAt;
+            entity.EndAt = NormalizeEndAt(endAt);
             entity.BadgeText = string.IsNullOrWhiteSpace(badgeText) ? null : badgeText.Trim();
             entity.IsActive = isActive;
             _unitOfWork.CompanyPlacements.Update(entity);

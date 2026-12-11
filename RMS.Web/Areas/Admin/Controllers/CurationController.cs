@@ -8,10 +8,13 @@ using RMS.BLL.Services;
 using RMS.Core.Interfaces;
 using RMS.Web.Helpers;
 
+using RMS.Web.Security;
+
 namespace RMS.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
     [Authorize(Roles = "ADMIN,Admin")]
+    [RequirePermission("CURATION.VIEW")]
     public class CurationController : Controller
     {
         private readonly ICurationService _curationService;
@@ -58,6 +61,7 @@ namespace RMS.Web.Areas.Admin.Controllers
         }
 
         [HttpGet]
+        [RequirePermission("CURATION.MANAGE")]
         public IActionResult CreateJob()
         {
             var sections = _curationService.GetAllSections().Where(s => s.TargetType == "JOB").ToList();
@@ -68,6 +72,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("CURATION.MANAGE")]
         public IActionResult CreateJob(CreateJobPlacementDto dto, string badgePreset = "HOT|rose")
         {
             ApplyJobBadgePreset(dto, badgePreset);
@@ -93,6 +98,7 @@ namespace RMS.Web.Areas.Admin.Controllers
         }
 
         [HttpGet]
+        [RequirePermission("CURATION.MANAGE")]
         public IActionResult EditJob(int id)
         {
             var entity = _unitOfWork.JobPlacements.GetById(id);
@@ -136,6 +142,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("CURATION.MANAGE")]
         public IActionResult EditJob(int id, CreateJobPlacementDto dto, string badgePreset = "HOT|rose")
         {
             ApplyJobBadgePreset(dto, badgePreset);
@@ -163,6 +170,7 @@ namespace RMS.Web.Areas.Admin.Controllers
         }
 
         [HttpGet]
+        [RequirePermission("CURATION.MANAGE")]
         public IActionResult CreateCompany()
         {
             var sections = _curationService.GetAllSections().Where(s => s.TargetType == "COMPANY").ToList();
@@ -173,6 +181,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("CURATION.MANAGE")]
         public IActionResult CreateCompany(CreateCompanyPlacementDto dto, string badgePreset = "TOP BRAND|amber")
         {
             if (!string.IsNullOrWhiteSpace(badgePreset))
@@ -207,6 +216,7 @@ namespace RMS.Web.Areas.Admin.Controllers
         }
 
         [HttpGet]
+        [RequirePermission("CURATION.MANAGE")]
         public IActionResult EditCompany(int id)
         {
             var entity = _unitOfWork.CompanyPlacements.GetById(id);
@@ -248,6 +258,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("CURATION.MANAGE")]
         public IActionResult EditCompany(int id, CreateCompanyPlacementDto dto, string badgePreset = "TOP BRAND|amber")
         {
             if (!string.IsNullOrWhiteSpace(badgePreset))
@@ -379,6 +390,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("CURATION.MANAGE")]
         public IActionResult DeleteJobPlacement(int id)
         {
             var res = _curationService.DeleteJobPlacement(id);
@@ -418,6 +430,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("CURATION.MANAGE")]
         public IActionResult DeleteCompanyPlacement(int id)
         {
             var res = _curationService.DeleteCompanyPlacement(id);

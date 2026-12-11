@@ -191,6 +191,7 @@ namespace RMS.Web.Areas.Employer.Controllers
                 SalaryMax = job.SalaryMax,
                 IsSalaryAgreement = job.IsSalaryAgreement,
                 JobDescription = job.JobDescription,
+                Requirements = job.Requirements,
                 Benefits = job.Benefits,
                 EducationLevel = job.EducationLevel,
                 ExperienceRequired = job.ExperienceRequired,

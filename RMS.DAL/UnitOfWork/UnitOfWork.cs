@@ -49,6 +49,22 @@ namespace RMS.DAL.UnitOfWork
         public IGenericRepository<SubscriptionTransaction> SubscriptionTransactions { get; private set; }
         public IGenericRepository<JobBoostLog> JobBoostLogs { get; private set; }
 
+        // Staff RBAC & Delegation
+        public IGenericRepository<InternalStaffProfile> InternalStaffProfiles { get; private set; }
+        public IGenericRepository<InternalStaffInvitation> InternalStaffInvitations { get; private set; }
+        public IGenericRepository<Permission> Permissions { get; private set; }
+        public IGenericRepository<PermissionGroup> PermissionGroups { get; private set; }
+        public IGenericRepository<PermissionGroupItem> PermissionGroupItems { get; private set; }
+        public IGenericRepository<StaffPermissionGroup> StaffPermissionGroups { get; private set; }
+        public IGenericRepository<StaffDirectPermission> StaffDirectPermissions { get; private set; }
+        public IGenericRepository<PermissionRequest> PermissionRequests { get; private set; }
+        public IGenericRepository<StaffAuditLog> StaffAuditLogs { get; private set; }
+
+        // Trust & Safety
+        public IGenericRepository<ReportEvidence> ReportEvidences { get; private set; }
+        public IGenericRepository<EntityBlacklist> EntityBlacklists { get; private set; }
+        public IGenericRepository<TrustSafetySetting> TrustSafetySettings { get; private set; }
+
         public UnitOfWork(AppDbContext context)
         {
             _context = context;
@@ -91,6 +107,22 @@ namespace RMS.DAL.UnitOfWork
             CompanySubscriptions = new GenericRepository<CompanySubscription>(_context);
             SubscriptionTransactions = new GenericRepository<SubscriptionTransaction>(_context);
             JobBoostLogs = new GenericRepository<JobBoostLog>(_context);
+
+            // Staff RBAC & Delegation
+            InternalStaffProfiles = new GenericRepository<InternalStaffProfile>(_context);
+            InternalStaffInvitations = new GenericRepository<InternalStaffInvitation>(_context);
+            Permissions = new GenericRepository<Permission>(_context);
+            PermissionGroups = new GenericRepository<PermissionGroup>(_context);
+            PermissionGroupItems = new GenericRepository<PermissionGroupItem>(_context);
+            StaffPermissionGroups = new GenericRepository<StaffPermissionGroup>(_context);
+            StaffDirectPermissions = new GenericRepository<StaffDirectPermission>(_context);
+            PermissionRequests = new GenericRepository<PermissionRequest>(_context);
+            StaffAuditLogs = new GenericRepository<StaffAuditLog>(_context);
+
+            // Trust & Safety
+            ReportEvidences = new GenericRepository<ReportEvidence>(_context);
+            EntityBlacklists = new GenericRepository<EntityBlacklist>(_context);
+            TrustSafetySettings = new GenericRepository<TrustSafetySetting>(_context);
         }
 
         public int Complete()

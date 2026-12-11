@@ -50,6 +50,22 @@ namespace RMS.DAL
         public DbSet<SubscriptionTransaction> SubscriptionTransactions { get; set; }
         public DbSet<JobBoostLog> JobBoostLogs { get; set; }
 
+        // Internal Staff RBAC & Delegation
+        public DbSet<InternalStaffProfile> InternalStaffProfiles { get; set; }
+        public DbSet<InternalStaffInvitation> InternalStaffInvitations { get; set; }
+        public DbSet<Permission> Permissions { get; set; }
+        public DbSet<PermissionGroup> PermissionGroups { get; set; }
+        public DbSet<PermissionGroupItem> PermissionGroupItems { get; set; }
+        public DbSet<StaffPermissionGroup> StaffPermissionGroups { get; set; }
+        public DbSet<StaffDirectPermission> StaffDirectPermissions { get; set; }
+        public DbSet<PermissionRequest> PermissionRequests { get; set; }
+        public DbSet<StaffAuditLog> StaffAuditLogs { get; set; }
+
+        // Trust & Safety / Anti-Scam Reporting
+        public DbSet<ReportEvidence> ReportEvidences { get; set; }
+        public DbSet<EntityBlacklist> EntityBlacklists { get; set; }
+        public DbSet<TrustSafetySetting> TrustSafetySettings { get; set; }
+
         protected override void OnModelCreating(DbModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -290,6 +306,58 @@ namespace RMS.DAL
                 .HasRequired(st => st.Plan)
                 .WithMany()
                 .HasForeignKey(st => st.PlanId)
+                .WillCascadeOnDelete(false);
+
+            // Staff RBAC & Delegation
+            modelBuilder.Entity<PermissionGroupItem>()
+                .HasKey(pgi => new { pgi.GroupId, pgi.PermissionId });
+
+            modelBuilder.Entity<PermissionGroupItem>()
+                .HasRequired(pgi => pgi.PermissionGroup)
+                .WithMany(pg => pg.Items)
+                .HasForeignKey(pgi => pgi.GroupId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<PermissionGroupItem>()
+                .HasRequired(pgi => pgi.Permission)
+                .WithMany()
+                .HasForeignKey(pgi => pgi.PermissionId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<StaffPermissionGroup>()
+                .HasRequired(spg => spg.StaffUser)
+                .WithMany()
+                .HasForeignKey(spg => spg.StaffUserId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<StaffPermissionGroup>()
+                .HasRequired(spg => spg.PermissionGroup)
+                .WithMany()
+                .HasForeignKey(spg => spg.GroupId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<StaffDirectPermission>()
+                .HasRequired(sdp => sdp.StaffUser)
+                .WithMany()
+                .HasForeignKey(sdp => sdp.StaffUserId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<StaffDirectPermission>()
+                .HasRequired(sdp => sdp.Permission)
+                .WithMany()
+                .HasForeignKey(sdp => sdp.PermissionId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<PermissionRequest>()
+                .HasRequired(pr => pr.RequesterUser)
+                .WithMany()
+                .HasForeignKey(pr => pr.RequesterUserId)
+                .WillCascadeOnDelete(false);
+
+            modelBuilder.Entity<PermissionRequest>()
+                .HasRequired(pr => pr.Permission)
+                .WithMany()
+                .HasForeignKey(pr => pr.PermissionId)
                 .WillCascadeOnDelete(false);
         }
     }

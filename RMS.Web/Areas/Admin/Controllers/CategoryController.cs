@@ -5,10 +5,13 @@ using RMS.BLL.DTOs;
 using RMS.BLL.Services;
 using RMS.Web.Helpers;
 
+using RMS.Web.Security;
+
 namespace RMS.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
     [Authorize(Roles = "ADMIN,Admin")]
+    [RequirePermission("CATEGORY.MANAGE")]
     public class CategoryController : Controller
     {
         private readonly ICategoryService _categoryService;

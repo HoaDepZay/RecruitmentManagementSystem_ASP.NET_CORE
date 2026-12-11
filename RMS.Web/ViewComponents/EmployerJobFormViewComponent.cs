@@ -18,6 +18,7 @@ namespace RMS.Web.ViewComponents
         public decimal? SalaryMax { get; set; }
         public bool IsSalaryAgreement { get; set; }
         public string JobDescription { get; set; }
+        public string Requirements { get; set; }
         public string Benefits { get; set; }
         public string EducationLevel { get; set; }
         public string ExperienceRequired { get; set; }

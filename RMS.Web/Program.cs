@@ -9,6 +9,35 @@ using RMS.DAL.UnitOfWork;
 using RMS.DAL;
 
 
+// Load .env file if present (for MinIO Evidence credentials etc.)
+var envCandidates = new[]
+{
+    System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), ".env"),
+    System.IO.Path.Combine(System.IO.Directory.GetCurrentDirectory(), "..", ".env")
+};
+foreach (var envPath in envCandidates)
+{
+    if (System.IO.File.Exists(envPath))
+    {
+        foreach (var rawLine in System.IO.File.ReadAllLines(envPath))
+        {
+            var line = rawLine.Trim();
+            if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#")) continue;
+            var idx = line.IndexOf('=');
+            if (idx > 0)
+            {
+                var key = line.Substring(0, idx).Trim();
+                var val = line.Substring(idx + 1).Trim();
+                if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key)))
+                {
+                    Environment.SetEnvironmentVariable(key, val);
+                }
+            }
+        }
+        break;
+    }
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
@@ -118,7 +147,10 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddSignalR();
 
 builder.Services.Configure<RMS.BLL.DTOs.MinioSettings>(builder.Configuration.GetSection("Minio"));
+builder.Services.Configure<EvidenceMinioSettings>(builder.Configuration.GetSection("EvidenceMinio"));
 builder.Services.AddScoped<IStorageService, MinioStorageService>();
+builder.Services.AddScoped<IEvidenceStorageService, EvidenceMinioStorageService>();
+builder.Services.AddScoped<ITrustSafetyService, TrustSafetyService>();
 
 // Fake DI for BLL/DAL (just to make it compile/run without crashing)
 builder.Services.AddScoped<IApplicationService, ApplicationService>();
@@ -133,6 +165,8 @@ builder.Services.AddScoped<IAdminAnalyticsService, AdminAnalyticsService>();
 builder.Services.AddScoped<ICurationService, CurationService>();
 builder.Services.AddScoped<ISubscriptionService, SubscriptionService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
+builder.Services.AddScoped<IPermissionService, PermissionService>();
+builder.Services.AddScoped<IStaffService, StaffService>();
 builder.Services.AddHttpClient<ITaxCodeLookupService, VietQrTaxCodeService>();
 builder.Services.AddScoped<ICompanyReviewService, CompanyReviewService>();
 builder.Services.AddScoped<IFollowCompanyService, FollowCompanyService>();

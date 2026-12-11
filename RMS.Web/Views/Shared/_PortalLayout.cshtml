@@ -1,5 +1,6 @@
 @using System.Security.Claims
 @inject RMS.Core.Interfaces.IUnitOfWork UnitOfWork
+@inject RMS.BLL.Services.IPermissionService PermissionService
 @{
     var currentPath = Context.Request.Path.Value ?? "";
     var areaName = ViewContext.RouteData.Values["area"]?.ToString() ?? "";
@@ -154,12 +155,17 @@
                 <nav class="space-y-1">
                     @if (isAdminArea)
                     {
+                        var permSet = currentUserId > 0 ? PermissionService.GetEffectivePermissions(currentUserId) : new RMS.BLL.DTOs.EffectivePermissionSetDto();
+                        bool hasPerm(string code) => permSet.IsSuperAdmin || permSet.AllowedCodes.Contains(code);
+
                         bool isFunnel = currentPath.StartsWith("/Admin/Dashboard/RecruitmentFunnel", StringComparison.OrdinalIgnoreCase);
                         bool isCatAnalytics = currentPath.StartsWith("/Admin/Dashboard/CategoryAnalytics", StringComparison.OrdinalIgnoreCase);
                         bool isMarket = currentPath.StartsWith("/Admin/Dashboard/MarketInsights", StringComparison.OrdinalIgnoreCase);
+                        bool isReportAnalytics = currentPath.StartsWith("/Admin/Dashboard/ReportAnalytics", StringComparison.OrdinalIgnoreCase);
                         bool isDashboard = (currentPath.Equals("/Admin/Dashboard", StringComparison.OrdinalIgnoreCase) || currentPath.Equals("/Admin/Dashboard/Index", StringComparison.OrdinalIgnoreCase) || currentPath.Equals("/Admin", StringComparison.OrdinalIgnoreCase));
                         bool isEmployers = currentPath.StartsWith("/Admin/EmployerRequest", StringComparison.OrdinalIgnoreCase);
                         bool isReports = currentPath.StartsWith("/Admin/JobReport", StringComparison.OrdinalIgnoreCase);
+                        bool isBlacklist = currentPath.StartsWith("/Admin/Blacklist", StringComparison.OrdinalIgnoreCase);
                         bool isJobs = currentPath.StartsWith("/Admin/JobApproval", StringComparison.OrdinalIgnoreCase);
                         bool isEmployerList = currentPath.StartsWith("/Admin/UserManage/Employers", StringComparison.OrdinalIgnoreCase);
                         bool isCandidateList = currentPath.StartsWith("/Admin/UserManage/Candidates", StringComparison.OrdinalIgnoreCase);
@@ -168,104 +174,214 @@
                         bool isCuration = currentPath.StartsWith("/Admin/Curation", StringComparison.OrdinalIgnoreCase);
                         bool isPlans = currentPath.StartsWith("/Admin/SubscriptionPlan", StringComparison.OrdinalIgnoreCase);
                         bool isCompanySubs = currentPath.StartsWith("/Admin/CompanySubscription", StringComparison.OrdinalIgnoreCase);
+                        bool isStaff = currentPath.StartsWith("/Admin/Staff", StringComparison.OrdinalIgnoreCase);
+                        bool isPermGroups = currentPath.StartsWith("/Admin/PermissionGroup", StringComparison.OrdinalIgnoreCase);
+                        bool isPermReqs = currentPath.StartsWith("/Admin/PermissionRequest", StringComparison.OrdinalIgnoreCase);
+                        bool isDelegation = currentPath.StartsWith("/Admin/Delegation", StringComparison.OrdinalIgnoreCase);
 
-                        bool groupModeration = isEmployers || isReports || isJobs || isCategories;
+                        bool showOverview = hasPerm("ANALYTICS.DASHBOARD") || hasPerm("ANALYTICS.FUNNEL") || hasPerm("ANALYTICS.CATEGORY") || hasPerm("ANALYTICS.MARKET") || hasPerm("ANALYTICS.REPORT");
+                        bool showModeration = hasPerm("COMPANY.VIEW") || hasPerm("REPORT.VIEW") || hasPerm("REPORT.BLACKLIST_COMPANY") || hasPerm("JOB.VIEW") || hasPerm("CATEGORY.MANAGE");
+                        bool showCurationSub = hasPerm("CURATION.VIEW") || hasPerm("PLAN.MANAGE") || hasPerm("SUBSCRIPTION.VIEW");
+                        bool showSystem = hasPerm("USER.VIEW");
+
+                        bool groupModeration = isEmployers || isReports || isBlacklist || isJobs || isCategories;
                         bool groupCurationSub = isCuration || isPlans || isCompanySubs;
                         bool groupSystem = isEmployerList || isCandidateList || isUsers;
-                        bool groupOverview = isDashboard || isFunnel || isCatAnalytics || isMarket || (!groupModeration && !groupCurationSub && !groupSystem);
+                        bool groupStaff = isStaff || isPermGroups || isPermReqs || isDelegation;
+                        bool groupOverview = isDashboard || isFunnel || isCatAnalytics || isMarket || isReportAnalytics || (!groupModeration && !groupCurationSub && !groupSystem && !groupStaff);
 
-                        <div class="space-y-1.5" x-data="{ g1: @(groupOverview ? "true" : "false"), g2: @(groupModeration ? "true" : "false"), g3: @(groupCurationSub ? "true" : "false"), g4: @(groupSystem ? "true" : "false") }">
-                            <div>
-                                <button type="button" @@click="g1 = !g1"
-                                        class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-colors @(groupOverview ? "text-indigo-700 bg-indigo-50/70" : "text-slate-500 hover:text-slate-800 hover:bg-slate-50")">
-                                    <span>Tổng quan</span>
-                                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200" :class="{ 'rotate-180': g1 }"></i>
-                                </button>
-                                <div x-show="g1" x-transition class="mt-1 space-y-1 pl-1">
-                                    <a href="/Admin/Dashboard" class="@(isDashboard ? activeClass : inactiveClass)">
-                                        <span class="flex items-center gap-3">
-                                            <i data-lucide="trending-up" class="w-4 h-4 @(isDashboard ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>Thống kê chung</span>
-                                        </span>
-                                    </a>
-                                    <a href="/Admin/Dashboard/RecruitmentFunnel" class="@(isFunnel ? activeClass : inactiveClass)">
-                                        <span class="flex items-center gap-3">
-                                            <i data-lucide="filter" class="w-4 h-4 @(isFunnel ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>Phễu Ứng tuyển</span>
-                                        </span>
-                                    </a>
-                                    <a href="/Admin/Dashboard/CategoryAnalytics" class="@(isCatAnalytics ? activeClass : inactiveClass)">
-                                        <span class="flex items-center gap-3">
-                                            <i data-lucide="bar-chart-3" class="w-4 h-4 @(isCatAnalytics ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>Ngành nghề &amp; Sub</span>
-                                        </span>
-                                    </a>
-                                    <a href="/Admin/Dashboard/MarketInsights" class="@(isMarket ? activeClass : inactiveClass)">
-                                        <span class="flex items-center gap-3">
-                                            <i data-lucide="compass" class="w-4 h-4 @(isMarket ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>Thị trường &amp; Lương</span>
-                                        </span>
-                                    </a>
+                        <div class="space-y-1.5" x-data="{ g1: @(groupOverview ? "true" : "false"), g2: @(groupModeration ? "true" : "false"), g3: @(groupCurationSub ? "true" : "false"), g4: @(groupSystem ? "true" : "false"), g5: @(groupStaff ? "true" : "false") }">
+                            @if (showOverview)
+                            {
+                                <div>
+                                    <button type="button" @@click="g1 = !g1"
+                                            class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-colors @(groupOverview ? "text-indigo-700 bg-indigo-50/70" : "text-slate-500 hover:text-slate-800 hover:bg-slate-50")">
+                                        <span>Tổng quan</span>
+                                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200" :class="{ 'rotate-180': g1 }"></i>
+                                    </button>
+                                    <div x-show="g1" x-transition class="mt-1 space-y-1 pl-1">
+                                        @if (hasPerm("ANALYTICS.DASHBOARD"))
+                                        {
+                                            <a href="/Admin/Dashboard" class="@(isDashboard ? activeClass : inactiveClass)">
+                                                <span class="flex items-center gap-3">
+                                                    <i data-lucide="trending-up" class="w-4 h-4 @(isDashboard ? "text-indigo-600" : "text-slate-400")"></i>
+                                                    <span>Thống kê chung</span>
+                                                </span>
+                                            </a>
+                                        }
+                                        @if (hasPerm("ANALYTICS.FUNNEL"))
+                                        {
+                                            <a href="/Admin/Dashboard/RecruitmentFunnel" class="@(isFunnel ? activeClass : inactiveClass)">
+                                                <span class="flex items-center gap-3">
+                                                    <i data-lucide="filter" class="w-4 h-4 @(isFunnel ? "text-indigo-600" : "text-slate-400")"></i>
+                                                    <span>Phễu Ứng tuyển</span>
+                                                </span>
+                                            </a>
+                                        }
+                                        @if (hasPerm("ANALYTICS.CATEGORY"))
+                                        {
+                                            <a href="/Admin/Dashboard/CategoryAnalytics" class="@(isCatAnalytics ? activeClass : inactiveClass)">
+                                                <span class="flex items-center gap-3">
+                                                    <i data-lucide="bar-chart-3" class="w-4 h-4 @(isCatAnalytics ? "text-indigo-600" : "text-slate-400")"></i>
+                                                    <span>Ngành nghề &amp; Sub</span>
+                                                </span>
+                                            </a>
+                                        }
+                                        @if (hasPerm("ANALYTICS.MARKET"))
+                                        {
+                                            <a href="/Admin/Dashboard/MarketInsights" class="@(isMarket ? activeClass : inactiveClass)">
+                                                <span class="flex items-center gap-3">
+                                                    <i data-lucide="compass" class="w-4 h-4 @(isMarket ? "text-indigo-600" : "text-slate-400")"></i>
+                                                    <span>Thị trường &amp; Lương</span>
+                                                </span>
+                                            </a>
+                                        }
+                                        @if (hasPerm("ANALYTICS.REPORT"))
+                                        {
+                                            <a href="/Admin/Dashboard/ReportAnalytics" class="@(isReportAnalytics ? activeClass : inactiveClass)">
+                                                <span class="flex items-center gap-3">
+                                                    <i data-lucide="shield-check" class="w-4 h-4 @(isReportAnalytics ? "text-indigo-600" : "text-slate-400")"></i>
+                                                    <span>Báo cáo &amp; Rủi ro</span>
+                                                </span>
+                                            </a>
+                                        }
+                                    </div>
                                 </div>
-                            </div>
+                            }
 
-                            <div>
-                                <button type="button" @@click="g2 = !g2"
-                                        class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-colors @(groupModeration ? "text-indigo-700 bg-indigo-50/70" : "text-slate-500 hover:text-slate-800 hover:bg-slate-50")">
-                                    <span>Kiểm duyệt sàn</span>
-                                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200" :class="{ 'rotate-180': g2 }"></i>
-                                </button>
-                                <div x-show="g2" x-transition class="mt-1 space-y-1 pl-1">
-                                    <a href="/Admin/EmployerRequest" class="@(isEmployers ? activeClass : inactiveClass)">
-                                        <span class="flex items-center gap-3">
-                                            <i data-lucide="building-2" class="w-4 h-4 @(isEmployers ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>C.ty chờ duyệt</span>
-                                        </span>
-                                    </a>
-                                    <a href="/Admin/JobReport" class="@(isReports ? activeClass : inactiveClass)">
-                                        <span class="flex items-center gap-3">
-                                            <i data-lucide="shield-alert" class="w-4 h-4 @(isReports ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>Báo cáo Việc làm</span>
-                                        </span>
-                                    </a>
-                                    <a href="/Admin/JobApproval" class="@(isJobs ? activeClass : inactiveClass)">
-                                        <span class="flex items-center gap-3">
-                                            <i data-lucide="briefcase" class="w-4 h-4 @(isJobs ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>Quản lý Việc làm</span>
-                                        </span>
-                                    </a>
-                                    <a href="/Admin/Category" class="@(isCategories ? activeClass : inactiveClass)">
-                                        <span class="flex items-center gap-3">
-                                            <i data-lucide="folder-kanban" class="w-4 h-4 @(isCategories ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>Danh mục &amp; Sub</span>
-                                        </span>
-                                    </a>
+                            @if (showModeration)
+                            {
+                                <div>
+                                    <button type="button" @@click="g2 = !g2"
+                                            class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-colors @(groupModeration ? "text-indigo-700 bg-indigo-50/70" : "text-slate-500 hover:text-slate-800 hover:bg-slate-50")">
+                                        <span>Kiểm duyệt sàn</span>
+                                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200" :class="{ 'rotate-180': g2 }"></i>
+                                    </button>
+                                    <div x-show="g2" x-transition class="mt-1 space-y-1 pl-1">
+                                        @if (hasPerm("COMPANY.VIEW"))
+                                        {
+                                            <a href="/Admin/EmployerRequest" class="@(isEmployers ? activeClass : inactiveClass)">
+                                                <span class="flex items-center gap-3">
+                                                    <i data-lucide="building-2" class="w-4 h-4 @(isEmployers ? "text-indigo-600" : "text-slate-400")"></i>
+                                                    <span>C.ty chờ duyệt</span>
+                                                </span>
+                                            </a>
+                                        }
+                                        @if (hasPerm("REPORT.VIEW"))
+                                        {
+                                            <a href="/Admin/JobReport" class="@(isReports ? activeClass : inactiveClass)">
+                                                <span class="flex items-center gap-3">
+                                                    <i data-lucide="shield-alert" class="w-4 h-4 @(isReports ? "text-indigo-600" : "text-slate-400")"></i>
+                                                    <span>Báo cáo Vi phạm</span>
+                                                </span>
+                                            </a>
+                                        }
+                                        @if (hasPerm("REPORT.BLACKLIST_COMPANY"))
+                                        {
+                                            <a href="/Admin/Blacklist" class="@(isBlacklist ? activeClass : inactiveClass)">
+                                                <span class="flex items-center gap-3">
+                                                    <i data-lucide="ban" class="w-4 h-4 @(isBlacklist ? "text-indigo-600" : "text-slate-400")"></i>
+                                                    <span>Danh sách đen</span>
+                                                </span>
+                                            </a>
+                                        }
+                                        @if (hasPerm("JOB.VIEW"))
+                                        {
+                                            <a href="/Admin/JobApproval" class="@(isJobs ? activeClass : inactiveClass)">
+                                                <span class="flex items-center gap-3">
+                                                    <i data-lucide="briefcase" class="w-4 h-4 @(isJobs ? "text-indigo-600" : "text-slate-400")"></i>
+                                                    <span>Quản lý Việc làm</span>
+                                                </span>
+                                            </a>
+                                        }
+                                        @if (hasPerm("CATEGORY.MANAGE"))
+                                        {
+                                            <a href="/Admin/Category" class="@(isCategories ? activeClass : inactiveClass)">
+                                                <span class="flex items-center gap-3">
+                                                    <i data-lucide="folder-kanban" class="w-4 h-4 @(isCategories ? "text-indigo-600" : "text-slate-400")"></i>
+                                                    <span>Danh mục &amp; Sub</span>
+                                                </span>
+                                            </a>
+                                        }
+                                    </div>
                                 </div>
-                            </div>
+                            }
+
+                            @if (showCurationSub)
+                            {
+                                <div>
+                                    <button type="button" @@click="g3 = !g3"
+                                            class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-colors @(groupCurationSub ? "text-indigo-700 bg-indigo-50/70" : "text-slate-500 hover:text-slate-800 hover:bg-slate-50")">
+                                        <span>Điều phối &amp; Gói dịch vụ</span>
+                                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200" :class="{ 'rotate-180': g3 }"></i>
+                                    </button>
+                                    <div x-show="g3" x-transition class="mt-1 space-y-1 pl-1">
+                                        @if (hasPerm("CURATION.VIEW"))
+                                        {
+                                            <a href="/Admin/Curation" class="@(isCuration ? activeClass : inactiveClass)">
+                                                <span class="flex items-center gap-3">
+                                                    <i data-lucide="sparkles" class="w-4 h-4 @(isCuration ? "text-indigo-600" : "text-slate-400")"></i>
+                                                    <span>Đề xuất Tin &amp; NTD</span>
+                                                </span>
+                                            </a>
+                                        }
+                                        @if (hasPerm("PLAN.MANAGE"))
+                                        {
+                                            <a href="/Admin/SubscriptionPlan" class="@(isPlans ? activeClass : inactiveClass)">
+                                                <span class="flex items-center gap-3">
+                                                    <i data-lucide="package" class="w-4 h-4 @(isPlans ? "text-indigo-600" : "text-slate-400")"></i>
+                                                    <span>Gói dịch vụ (Plans)</span>
+                                                </span>
+                                            </a>
+                                        }
+                                        @if (hasPerm("SUBSCRIPTION.VIEW"))
+                                        {
+                                            <a href="/Admin/CompanySubscription" class="@(isCompanySubs ? activeClass : inactiveClass)">
+                                                <span class="flex items-center gap-3">
+                                                    <i data-lucide="credit-card" class="w-4 h-4 @(isCompanySubs ? "text-indigo-600" : "text-slate-400")"></i>
+                                                    <span>Quản lý Subscription</span>
+                                                </span>
+                                            </a>
+                                        }
+                                    </div>
+                                </div>
+                            }
 
                             <div>
-                                <button type="button" @@click="g3 = !g3"
-                                        class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-colors @(groupCurationSub ? "text-indigo-700 bg-indigo-50/70" : "text-slate-500 hover:text-slate-800 hover:bg-slate-50")">
-                                    <span>Điều phối &amp; Gói dịch vụ</span>
-                                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200" :class="{ 'rotate-180': g3 }"></i>
+                                <button type="button" @@click="g5 = !g5"
+                                        class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-[11px] font-bold uppercase tracking-wider transition-colors @(groupStaff ? "text-indigo-700 bg-indigo-50/70" : "text-slate-500 hover:text-slate-800 hover:bg-slate-50")">
+                                    <span>Nhân sự &amp; Phân quyền</span>
+                                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200" :class="{ 'rotate-180': g5 }"></i>
                                 </button>
-                                <div x-show="g3" x-transition class="mt-1 space-y-1 pl-1">
-                                    <a href="/Admin/Curation" class="@(isCuration ? activeClass : inactiveClass)">
+                                <div x-show="g5" x-transition class="mt-1 space-y-1 pl-1">
+                                    @if (hasPerm("STAFF.VIEW"))
+                                    {
+                                        <a href="/Admin/Staff" class="@(isStaff ? activeClass : inactiveClass)">
+                                            <span class="flex items-center gap-3">
+                                                <i data-lucide="shield-check" class="w-4 h-4 @(isStaff ? "text-indigo-600" : "text-slate-400")"></i>
+                                                <span>Nhân sự NexusTalent</span>
+                                            </span>
+                                        </a>
+                                    }
+                                    @if (hasPerm("STAFF.PERMISSION_MANAGE"))
+                                    {
+                                        <a href="/Admin/PermissionGroup" class="@(isPermGroups ? activeClass : inactiveClass)">
+                                            <span class="flex items-center gap-3">
+                                                <i data-lucide="layers" class="w-4 h-4 @(isPermGroups ? "text-indigo-600" : "text-slate-400")"></i>
+                                                <span>Nhóm quyền</span>
+                                            </span>
+                                        </a>
+                                    }
+                                    <a href="/Admin/PermissionRequest" class="@(isPermReqs ? activeClass : inactiveClass)">
                                         <span class="flex items-center gap-3">
-                                            <i data-lucide="sparkles" class="w-4 h-4 @(isCuration ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>Đề xuất Tin &amp; NTD</span>
+                                            <i data-lucide="key-round" class="w-4 h-4 @(isPermReqs ? "text-indigo-600" : "text-slate-400")"></i>
+                                            <span>Yêu cầu cấp quyền</span>
                                         </span>
                                     </a>
-                                    <a href="/Admin/SubscriptionPlan" class="@(isPlans ? activeClass : inactiveClass)">
+                                    <a href="/Admin/Delegation" class="@(isDelegation ? activeClass : inactiveClass)">
                                         <span class="flex items-center gap-3">
-                                            <i data-lucide="package" class="w-4 h-4 @(isPlans ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>Gói dịch vụ (Plans)</span>
-                                        </span>
-                                    </a>
-                                    <a href="/Admin/CompanySubscription" class="@(isCompanySubs ? activeClass : inactiveClass)">
-                                        <span class="flex items-center gap-3">
-                                            <i data-lucide="credit-card" class="w-4 h-4 @(isCompanySubs ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>Quản lý Subscription</span>
+                                            <i data-lucide="share-2" class="w-4 h-4 @(isDelegation ? "text-indigo-600" : "text-slate-400")"></i>
+                                            <span>Ủy quyền của tôi</span>
                                         </span>
                                     </a>
                                 </div>
@@ -278,24 +394,27 @@
                                     <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform duration-200" :class="{ 'rotate-180': g4 }"></i>
                                 </button>
                                 <div x-show="g4" x-transition class="mt-1 space-y-1 pl-1">
-                                    <a href="/Admin/UserManage/Employers" class="@(isEmployerList ? activeClass : inactiveClass)">
-                                        <span class="flex items-center gap-3">
-                                            <i data-lucide="building" class="w-4 h-4 @(isEmployerList ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>Nhà tuyển dụng</span>
-                                        </span>
-                                    </a>
-                                    <a href="/Admin/UserManage/Candidates" class="@(isCandidateList ? activeClass : inactiveClass)">
-                                        <span class="flex items-center gap-3">
-                                            <i data-lucide="user-check" class="w-4 h-4 @(isCandidateList ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>Ứng viên</span>
-                                        </span>
-                                    </a>
-                                    <a href="/Admin/UserManage" class="@(isUsers ? activeClass : inactiveClass)">
-                                        <span class="flex items-center gap-3">
-                                            <i data-lucide="users" class="w-4 h-4 @(isUsers ? "text-indigo-600" : "text-slate-400")"></i>
-                                            <span>Tài khoản Users</span>
-                                        </span>
-                                    </a>
+                                    @if (showSystem)
+                                    {
+                                        <a href="/Admin/UserManage/Employers" class="@(isEmployerList ? activeClass : inactiveClass)">
+                                            <span class="flex items-center gap-3">
+                                                <i data-lucide="building" class="w-4 h-4 @(isEmployerList ? "text-indigo-600" : "text-slate-400")"></i>
+                                                <span>Nhà tuyển dụng</span>
+                                            </span>
+                                        </a>
+                                        <a href="/Admin/UserManage/Candidates" class="@(isCandidateList ? activeClass : inactiveClass)">
+                                            <span class="flex items-center gap-3">
+                                                <i data-lucide="user-check" class="w-4 h-4 @(isCandidateList ? "text-indigo-600" : "text-slate-400")"></i>
+                                                <span>Ứng viên</span>
+                                            </span>
+                                        </a>
+                                        <a href="/Admin/UserManage" class="@(isUsers ? activeClass : inactiveClass)">
+                                            <span class="flex items-center gap-3">
+                                                <i data-lucide="users" class="w-4 h-4 @(isUsers ? "text-indigo-600" : "text-slate-400")"></i>
+                                                <span>Tài khoản Users</span>
+                                            </span>
+                                        </a>
+                                    }
                                     <a href="/Company" target="_blank" class="@inactiveClass">
                                         <span class="flex items-center gap-3">
                                             <i data-lucide="external-link" class="w-4 h-4 text-slate-400"></i>
@@ -394,6 +513,7 @@
                         bool isApplied = currentPath.StartsWith("/Candidate/Dashboard/AppliedJobs", StringComparison.OrdinalIgnoreCase);
                         bool isSaved = currentPath.StartsWith("/Candidate/Dashboard/SavedJobs", StringComparison.OrdinalIgnoreCase);
                         bool isFollowed = currentPath.StartsWith("/Candidate/Dashboard/FollowedCompanies", StringComparison.OrdinalIgnoreCase);
+                        bool isMyReports = currentPath.StartsWith("/Candidate/Dashboard/MyReports", StringComparison.OrdinalIgnoreCase);
                         bool isAlerts = currentPath.StartsWith("/JobAlert", StringComparison.OrdinalIgnoreCase);
 
                         <a href="/Candidate/Profile" class="@(isProfile ? activeClass : inactiveClass)">
@@ -438,6 +558,12 @@
                             <span class="flex items-center gap-3">
                                 <i data-lucide="building" class="w-4 h-4 @(isFollowed ? "text-primary" : "text-slate-400")"></i>
                                 <span>Công ty theo dõi</span>
+                            </span>
+                        </a>
+                        <a href="/Candidate/Dashboard/MyReports" class="@(isMyReports ? activeClass : inactiveClass)">
+                            <span class="flex items-center gap-3">
+                                <i data-lucide="flag" class="w-4 h-4 @(isMyReports ? "text-primary" : "text-slate-400")"></i>
+                                <span>Báo cáo của tôi</span>
                             </span>
                         </a>
                         @if (User.IsInRole("EMPLOYER") || User.IsInRole("Employer"))

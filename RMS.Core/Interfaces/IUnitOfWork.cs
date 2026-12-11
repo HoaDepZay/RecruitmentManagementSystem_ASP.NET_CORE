@@ -29,6 +29,9 @@ namespace RMS.Core.Interfaces
         IGenericRepository<ApplicationHistory> ApplicationHistories { get; }
         IGenericRepository<Notification> Notifications { get; }
         IGenericRepository<JobReport> JobReports { get; }
+        IGenericRepository<ReportEvidence> ReportEvidences { get; }
+        IGenericRepository<EntityBlacklist> EntityBlacklists { get; }
+        IGenericRepository<TrustSafetySetting> TrustSafetySettings { get; }
 
         // Repositories Candidate-Centric mới
         IGenericRepository<CandidateJobAlert> CandidateJobAlerts { get; }
@@ -44,6 +47,17 @@ namespace RMS.Core.Interfaces
         IGenericRepository<CompanySubscription> CompanySubscriptions { get; }
         IGenericRepository<SubscriptionTransaction> SubscriptionTransactions { get; }
         IGenericRepository<JobBoostLog> JobBoostLogs { get; }
+
+        // Staff RBAC & Delegation
+        IGenericRepository<InternalStaffProfile> InternalStaffProfiles { get; }
+        IGenericRepository<InternalStaffInvitation> InternalStaffInvitations { get; }
+        IGenericRepository<Permission> Permissions { get; }
+        IGenericRepository<PermissionGroup> PermissionGroups { get; }
+        IGenericRepository<PermissionGroupItem> PermissionGroupItems { get; }
+        IGenericRepository<StaffPermissionGroup> StaffPermissionGroups { get; }
+        IGenericRepository<StaffDirectPermission> StaffDirectPermissions { get; }
+        IGenericRepository<PermissionRequest> PermissionRequests { get; }
+        IGenericRepository<StaffAuditLog> StaffAuditLogs { get; }
 
         int Complete();
     }

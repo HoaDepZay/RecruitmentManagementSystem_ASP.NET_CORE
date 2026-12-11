@@ -28,6 +28,9 @@ namespace RMS.BLL.DTOs
         [Required(ErrorMessage = "Vui lòng nhập mô tả công việc.")]
         public string JobDescription { get; set; }
 
+        [Required(ErrorMessage = "Vui lòng nhập yêu cầu ứng viên.")]
+        public string Requirements { get; set; }
+
         [Required(ErrorMessage = "Vui lòng nhập quyền lợi ứng viên.")]
         public string Benefits { get; set; }
 
@@ -70,6 +73,7 @@ namespace RMS.BLL.DTOs
         public decimal? SalaryMax { get; set; }
         public bool IsSalaryAgreement { get; set; }
         public string JobDescription { get; set; }
+        public string Requirements { get; set; }
         public string Benefits { get; set; }
         public string Status { get; set; }
         public string EducationLevel { get; set; }
@@ -120,10 +124,12 @@ namespace RMS.BLL.DTOs
         public string Keyword { get; set; }
         public int? CategoryId { get; set; }
         public int? SubCategoryId { get; set; }
+        public List<int> SubCategoryIds { get; set; } = new List<int>();
         public int? LocationId { get; set; }
         public int? LevelId { get; set; }
         public string JobType { get; set; }
         public decimal? SalaryMin { get; set; }
+        public string SortBy { get; set; } = "priority";
         public int Page { get; set; } = 1;
         public int PageSize { get; set; } = 10;
         public int TotalCount { get; set; }

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using RMS.BLL.Services;
 using RMS.Web.Helpers;
+using RMS.Web.Security;
 
 namespace RMS.Web.Areas.Admin.Controllers
 {
@@ -16,14 +17,20 @@ namespace RMS.Web.Areas.Admin.Controllers
     {
         private readonly IAdminAnalyticsService _analyticsService;
         private readonly ISubscriptionService _subscriptionService;
+        private readonly ITrustSafetyService _trustSafetyService;
 
-        public DashboardController(IAdminAnalyticsService analyticsService, ISubscriptionService subscriptionService)
+        public DashboardController(
+            IAdminAnalyticsService analyticsService,
+            ISubscriptionService subscriptionService,
+            ITrustSafetyService trustSafetyService)
         {
             _analyticsService = analyticsService;
             _subscriptionService = subscriptionService;
+            _trustSafetyService = trustSafetyService;
         }
 
         [HttpGet]
+        [RequirePermission("ANALYTICS.DASHBOARD")]
         public async Task<IActionResult> Index(int days = 30)
         {
             days = NormalizeDays(days);
@@ -33,6 +40,7 @@ namespace RMS.Web.Areas.Admin.Controllers
         }
 
         [HttpGet]
+        [RequirePermission("ANALYTICS.FUNNEL")]
         public async Task<IActionResult> RecruitmentFunnel(int days = 30)
         {
             days = NormalizeDays(days);
@@ -41,6 +49,7 @@ namespace RMS.Web.Areas.Admin.Controllers
         }
 
         [HttpGet]
+        [RequirePermission("ANALYTICS.CATEGORY")]
         public async Task<IActionResult> CategoryAnalytics(int days = 30, string search = null, int page = 1)
         {
             days = NormalizeDays(days);
@@ -71,6 +80,7 @@ namespace RMS.Web.Areas.Admin.Controllers
         }
 
         [HttpGet]
+        [RequirePermission("ANALYTICS.MARKET")]
         public async Task<IActionResult> MarketInsights(int days = 30)
         {
             days = NormalizeDays(days);
@@ -84,6 +94,7 @@ namespace RMS.Web.Areas.Admin.Controllers
         }
 
         [HttpGet]
+        [RequirePermission("ANALYTICS.EXPORT")]
         public async Task<IActionResult> ExportCsv(int days = 30)
         {
             var data = await _analyticsService.GetDashboardAnalyticsAsync(days);
@@ -142,6 +153,14 @@ namespace RMS.Web.Areas.Admin.Controllers
             Buffer.BlockCopy(body, 0, bytes, preamble.Length, body.Length);
 
             return File(bytes, "text/csv; charset=utf-8", $"NexusTalent_Admin_Report_{DateTime.Now:yyyyMMdd}.csv");
+        }
+
+        [HttpGet]
+        [RequirePermission("ANALYTICS.REPORT")]
+        public IActionResult ReportAnalytics()
+        {
+            var model = _trustSafetyService.GetReportDashboard();
+            return View(model);
         }
     }
 }

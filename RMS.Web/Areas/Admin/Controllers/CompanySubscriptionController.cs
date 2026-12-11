@@ -7,10 +7,13 @@ using RMS.BLL.Services;
 using RMS.Core.Interfaces;
 using RMS.Web.Helpers;
 
+using RMS.Web.Security;
+
 namespace RMS.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
     [Authorize(Roles = "ADMIN,Admin")]
+    [RequirePermission("SUBSCRIPTION.VIEW")]
     public class CompanySubscriptionController : Controller
     {
         private readonly ISubscriptionService _subscriptionService;
@@ -57,6 +60,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("SUBSCRIPTION.MANAGE")]
         public IActionResult ApproveTransaction(int id, string note = null)
         {
             var res = _subscriptionService.ApproveTransaction(id, GetCurrentAdminId(), note);
@@ -67,6 +71,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("SUBSCRIPTION.MANAGE")]
         public IActionResult RejectTransaction(int id, string note = null)
         {
             var res = _subscriptionService.RejectTransaction(id, GetCurrentAdminId(), note);
@@ -77,6 +82,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("SUBSCRIPTION.MANAGE")]
         public IActionResult Grant(int companyId, int planId, int? customDays = null, int? bonusBoosts = null, string note = null)
         {
             var res = _subscriptionService.GrantSubscriptionToCompany(companyId, planId, GetCurrentAdminId(), customDays, bonusBoosts, note);
@@ -87,6 +93,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("SUBSCRIPTION.MANAGE")]
         public IActionResult Cancel(int id)
         {
             var res = _subscriptionService.CancelCompanySubscription(id, GetCurrentAdminId());

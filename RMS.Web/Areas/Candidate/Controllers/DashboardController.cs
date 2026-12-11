@@ -17,11 +17,13 @@ namespace RMS.Web.Areas.Candidate.Controllers
     {
         private readonly IApplicationService _applicationService;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ITrustSafetyService _trustSafetyService;
 
-        public DashboardController(IApplicationService applicationService, IUnitOfWork unitOfWork)
+        public DashboardController(IApplicationService applicationService, IUnitOfWork unitOfWork, ITrustSafetyService trustSafetyService)
         {
             _applicationService = applicationService;
             _unitOfWork = unitOfWork;
+            _trustSafetyService = trustSafetyService;
         }
 
         public async Task<IActionResult> Index()
@@ -203,6 +205,18 @@ namespace RMS.Web.Areas.Candidate.Controllers
             }
 
             return Json(new { success = false, message = "Bạn chưa theo dõi công ty này." });
+        }
+
+        [HttpGet]
+        public IActionResult MyReports(int page = 1)
+        {
+            var userId = GetCurrentUserId();
+            if (userId == 0) return Redirect("/Auth/Login");
+
+            var all = _trustSafetyService.GetCandidateReports(userId);
+            var (paged, pagination) = PaginationHelper.Paginate(all, page, 10, "emerald");
+            ViewBag.Pagination = pagination;
+            return View(paged);
         }
 
         private int GetCurrentUserId()

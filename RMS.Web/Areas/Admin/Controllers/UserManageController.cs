@@ -8,10 +8,13 @@ using RMS.Core.Interfaces;
 using RMS.Web.Areas.Admin.Models;
 using RMS.Web.Helpers;
 
+using RMS.Web.Security;
+
 namespace RMS.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
     [Authorize(Roles = "ADMIN,Admin")]
+    [RequirePermission("USER.VIEW")]
     public class UserManageController : Controller
     {
         private readonly IUnitOfWork _unitOfWork;
@@ -181,6 +184,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("USER.MANAGE")]
         public IActionResult ToggleBlock(int id, string returnUrl = null)
         {
             var user = _unitOfWork.Users.GetById(id);
@@ -225,6 +229,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("USER.MANAGE")]
         public IActionResult VerifyEmail(int id)
         {
             var user = _unitOfWork.Users.GetById(id);

@@ -387,6 +387,29 @@ namespace RMS.BLL.Services
                 normalizedRole = "CANDIDATE";
             }
 
+            // Kiểm tra Blacklist (MST & Domain email doanh nghiệp)
+            if (normalizedRole == "EMPLOYER")
+            {
+                var activeBlacklists = _unitOfWork.EntityBlacklists.GetAll().Where(b => b.IsActive).ToList();
+                if (!string.IsNullOrWhiteSpace(dto.TaxCode))
+                {
+                    var normTaxCheck = dto.TaxCode.Trim().ToLower();
+                    if (activeBlacklists.Any(b => b.EntityType == "TAX_CODE" && b.EntityValue.Trim().ToLower() == normTaxCheck))
+                    {
+                        return new AuthResultDto { Success = false, Message = "Mã số thuế này đã bị đưa vào Danh sách đen (Blacklist) do vi phạm nghiêm trọng quy chế sàn." };
+                    }
+                }
+                if (!string.IsNullOrWhiteSpace(dto.Email) && dto.Email.Contains('@'))
+                {
+                    var domain = dto.Email.Split('@').Last().Trim().ToLower();
+                    var publicDomains = new[] { "gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com" };
+                    if (!publicDomains.Contains(domain) && activeBlacklists.Any(b => b.EntityType == "EMAIL_DOMAIN" && b.EntityValue.Trim().ToLower() == domain))
+                    {
+                        return new AuthResultDto { Success = false, Message = $"Tên miền email '{domain}' nằm trong Danh sách đen (Blacklist) và không được phép đăng ký mới." };
+                    }
+                }
+            }
+
             // Giải pháp 5: Chặn trùng Mã số thuế đã APPROVED hoặc BLOCKED ngay lúc đăng ký Employer
             if (normalizedRole == "EMPLOYER" && !string.IsNullOrWhiteSpace(dto.TaxCode))
             {

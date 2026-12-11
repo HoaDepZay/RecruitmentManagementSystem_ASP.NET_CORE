@@ -229,3 +229,205 @@ Chỉ ghi kết quả và thay đổi ngữ cảnh có ích; không sao chép to
 
 - Yêu cầu: Push toàn bộ code đã hoàn thiện lên remote repository.
 - Đã làm: Stage toàn bộ thay đổi (loại trừ `RMS.Web/appsettings.json` chứa cấu hình local/keys), tạo commit trên nhánh `main` và `git push origin main`.
+
+## 2026-12-10 — Giải đáp về file `RMS.Web/appsettings.json` khi push Git
+
+- Yêu cầu: Xác nhận `appsettings.json` có được push lên hay không.
+- Đã làm: Giải thích rõ `RMS.Web/appsettings.json` **chưa được push** (được giữ lại ở local vì chứa khóa/thông tin cấu hình nhạy cảm, tránh bị GitHub Secret Scanning chặn hoặc lộ key).
+
+## 2026-12-10 — Soạn Plan Quản lý Nhân sự NexusTalent, Phân quyền (PBAC), Ủy quyền & Staff Sandbox
+
+- Yêu cầu: Thiết kế plan chi tiết cho quản lý nhân sự nội bộ NexusTalent (mời qua email, chặn trùng email NTD/Ứng viên, cơ chế Staff Sandbox chuyển đổi Admin/NTD/Ứng viên ở nút góc phải để test, phân quyền theo quyền & nhóm quyền, xin cấp quyền, và ủy quyền).
+- Đã làm: Khảo sát 10 Admin controllers và `_Layout.cshtml` / `_PortalLayout.cshtml`; lập plan đầy đủ tại `Docs/Admin_Staff_RBAC_And_Delegation_Plan.md` gồm Schema 8 bảng + 2 cột `Users`, Catalog 22 quyền, quy tắc chống leo thang đặc quyền & thu hồi dây chuyền, luồng Sandbox an toàn và lộ trình 5 giai đoạn.
+
+## 2026-12-10 — Giải đáp thời hạn token email mời nhân sự
+
+- Yêu cầu: Hỏi thời gian hết hạn của thư mời nhân sự trong plan.
+- Đã làm: Xác nhận trong `Docs/Admin_Staff_RBAC_And_Delegation_Plan.md` đang đặt mặc định **48 giờ** (và hỗ trợ gửi lại mail cấp token mới khi hết hạn); không sửa code.
+
+## 2026-12-10 — Triển khai Quản lý Nhân sự NexusTalent, Phân quyền (PBAC), Xin cấp quyền & Ủy quyền (Phases 1–4)
+
+- Yêu cầu: Triển khai plan `Admin_Staff_RBAC_And_Delegation_Plan.md` (tạm ngưng phần 3 Staff Sandbox, giữ chặt Anti-Re-delegation `CanDelegate = false` khi ủy quyền và Cascading Revocation).
+- Đã làm:
+  - Core & DAL: Thêm `IsInternalStaff`, `IsSuperAdmin` vào `User.cs` và 9 Entity mới (`InternalStaffProfile`, `InternalStaffInvitation`, `Permission`, `PermissionGroup`, `PermissionGroupItem`, `StaffPermissionGroup`, `StaffDirectPermission`, `PermissionRequest`, `StaffAuditLog`), cập nhật `AppDbContext`, `IUnitOfWork`, `UnitOfWork`.
+  - DbSeeder: Thêm `EnsureStaffRbacSchemaAndSeed` tạo 8 bảng + 2 cột `Users`, gán `IsSuperAdmin = 1` cho Admin gốc, seed 22 Permissions & 4 Nhóm quyền mẫu.
+  - BLL: Thêm `StaffRbacDtos.cs`, `IPermissionService`/`PermissionService` (tổng hợp quyền hiệu lực, chống ủy quyền bắc cầu, thu hồi dây chuyền, xin cấp quyền), `IStaffService`/`StaffService` (mời qua email 48h, chặn trùng email Employer/Candidate, kích hoạt tài khoản).
+  - Web & Security: Thêm `[RequirePermission]`, `AuthController.AcceptStaffInvite`, 5 Admin Controllers (`Staff`, `PermissionGroup`, `PermissionRequest`, `Delegation`, `AccessDenied`) + Views chuẩn Master–Detail, gắn `[RequirePermission]` lên 10 Admin Controllers hiện hữu, và cập nhật Sidebar động theo quyền tại `_PortalLayout.cshtml`.
+- Kiểm tra: Build `RMS.Web` và khởi chạy daemon để chạy `DbSeeder`.
+
+## 2026-12-10 — Giải đáp cơ chế gắn `[RequirePermission]` lên Controller/Action
+
+- Yêu cầu: Xác nhận việc kiểm tra quyền có gắn thẳng lên Controller hay không.
+- Đã làm: Giải thích rõ `[RequirePermission]` (`IAuthorizationFilter`) gắn trực tiếp trên Controller/Action để chặn truy cập URL/POST trái phép, kết hợp lọc Sidebar động ở `_PortalLayout.cshtml`, đồng thời lưu ý khả năng gắn chi tiết thêm lên các Action POST (`*.APPROVE`, `*.MANAGE`, `*.MODERATE`) nếu muốn tách riêng quyền chỉ xem và quyền thao tác.
+
+## 2026-12-10 — Tư vấn kiến trúc `[RequirePermission]` Filter vs Middleware
+
+- Yêu cầu: Đánh giá việc gắn phân quyền trên Controller có ổn không và có cần tách ra Middleware hay không.
+- Đã làm: Phân tích ưu/nhược điểm giữa Authorization Filter (`[RequirePermission]`) và Middleware map route, khuyến nghị giữ `[RequirePermission]` theo chuẩn ASP.NET Core MVC và đề xuất 2 nâng cấp thực tế nếu muốn siết chặt hơn (gắn thêm quyền `APPROVE`/`MANAGE`/`MODERATE` lên các action POST và kiểm tra trạng thái `SUSPENDED` real-time).
+
+## 2026-12-10 — Giải thích việc tách quyền Xem (`*.VIEW`) và Thao tác (`*.APPROVE`/`*.MANAGE`)
+
+- Yêu cầu: Giải thích đoạn đề xuất gắn thêm quyền thao tác (`POST`) ở 6 Admin Controllers.
+- Đã làm: Giải thích cụ thể bằng ví dụ `EmployerRequestController` (`COMPANY.VIEW` vs `COMPANY.APPROVE`); chưa sửa code, chờ user xác nhận có muốn gắn chi tiết không.
+
+## 2026-12-10 — Gắn phân quyền chi tiết lên các Action thao tác của 6 Admin Controllers
+
+- Yêu cầu: Tách rạch ròi quyền Chỉ xem (`*.VIEW`) và quyền Thao tác trên 6 Admin Controllers.
+- Đã làm: Gắn `[RequirePermission("COMPANY.APPROVE")]`, `REPORT.RESOLVE`, `JOB.MODERATE`, `CURATION.MANAGE`, `SUBSCRIPTION.MANAGE`, `USER.MANAGE` lên các Action `POST`/`Create`/`Edit`/`Delete` trong `EmployerRequestController`, `JobReportController`, `JobApprovalController`, `CurationController`, `CompanySubscriptionController`, `UserManageController`.
+- Kiểm tra: Dừng daemon cũ, build `RMS.Web` và khởi chạy lại daemon `RMS.Web`.
+
+## 2026-12-10 — Tự động tick hiển thị quyền khi chọn Nhóm quyền ở trang Mời nhân viên
+
+- Yêu cầu: Khi click chọn Nhóm quyền ở `/Admin/Staff/Invite`, danh sách quyền bên dưới tự động checked để người dùng biết nhóm đó gồm những quyền nào.
+- Đã làm: Truyền `groupPermsMap` sang Alpine.js trong `RMS.Web/Areas/Admin/Views/Staff/Invite.cshtml`; khi tick Nhóm quyền, các quyền thuộc nhóm tự động hiện checked (`disabled` + badge `Từ nhóm đã chọn` để tránh lưu trùng vào quyền lẻ) và tự động bỏ check khi bỏ chọn nhóm.
+- Kiểm tra: Dừng daemon cũ, build `RMS.Web` và khởi chạy lại daemon `RMS.Web`.
+
+## 2026-12-10 — Trang Detail từ tab Lời mời `/Admin/Staff?tab=invitations`
+
+- Yêu cầu: Bấm vào mục ở `/Admin/Staff?tab=invitations` mở trang chi tiết nhân sự để gắn thêm quyền, block nhân sự, thu hồi quyền.
+- Đã làm: Bổ sung `AcceptedUserId` & `InvitationDetailDto` trong `StaffRbacDtos.cs` / `StaffService.cs`, thêm `InvitationDetail` + `UpdateInvitationPermissions` trong `StaffController.cs` và `Areas/Admin/Views/Staff/InvitationDetail.cshtml`; cập nhật `Staff/Index.cshtml` điều hướng sang `Detail/{AcceptedUserId}` (nếu đã kích hoạt) hoặc `InvitationDetail/{Id}` (nếu chưa kích hoạt).
+- Kiểm tra: Dừng daemon cũ, build `RMS.Web` và khởi chạy lại daemon `RMS.Web`.
+
+## 2026-12-10 — Gộp UI phân quyền Staff/Detail thành checklist 1 nút `Lưu thay đổi`
+
+- Yêu cầu: Đổi phần cấp quyền lẻ ở `/Admin/Staff/Detail/{id}` thành dạng list check và gộp 2 nút lưu nhóm quyền + cấp quyền ngay thành 1 nút `Lưu thay đổi`.
+- Đã làm: Thêm `SaveStaffPermissions` trong `IPermissionService`/`PermissionService` và `StaffController.SavePermissions`; cập nhật `Areas/Admin/Views/Staff/Detail.cshtml` gộp chung form Nhóm quyền & Quyền lẻ (auto-check quyền từ nhóm, 1 nút `Lưu thay đổi`).
+- Kiểm tra: Dừng daemon cũ, build `RMS.Web` và khởi chạy lại daemon `RMS.Web`.
+
+
+## 2026-12-10 — Lưu artifact Kế hoạch Quản lý Nhân sự, Phân quyền (PBAC) & Ủy quyền
+
+- Yêu cầu: Lưu file kế hoạch *Kế hoạch Triển khai: Quản lý Nhân sự NexusTalent, Phân quyền (PBAC), Ủy quyền & Chế độ Test Đa vai trò*.
+- Đã làm: Cập nhật trạng thái lộ trình 5 giai đoạn trong `Docs/Admin_Staff_RBAC_And_Delegation_Plan.md` (Giai đoạn 1–4 `[Đã hoàn thành]`, Giai đoạn 5 Staff Sandbox `[Tạm ngưng theo yêu cầu]`) và lưu bản đầy đủ làm artifact `admin_staff_rbac_and_delegation_plan.md`. Không sửa source code; server `RMS.Web` (`task-6327`) tiếp tục chạy.
+
+
+## 2026-12-10 — Đề xuất ý tưởng nghiệp vụ Ứng viên Report Doanh nghiệp / Tin tuyển dụng (Lừa đảo, Đa cấp)
+
+- Yêu cầu: Gợi ý ý tưởng thiết kế cho nghiệp vụ ứng viên report doanh nghiệp hoặc tin tuyển dụng lừa đảo, đa cấp.
+- Đã làm: Kiểm tra hiện trạng `RMS.Core/Entities/JobReport.cs`, `RMS.Web/Areas/Admin/Controllers/JobReportController.cs` và `RMS.Web/Controllers/JobController.cs` (hiện mới hỗ trợ report từng `Job`, chưa có report `Company`, chưa có upload bằng chứng, chưa có auto-hold/blacklist MST hay cảnh báo ứng viên đã nộp CV); tổng hợp đề xuất 5 nhóm nghiệp vụ để user chọn hướng lập plan. Không sửa code sản phẩm.
+
+
+## 2026-12-10 — Soạn và lưu Plan Nghiệp vụ Trust & Safety (Chống lừa đảo, đa cấp)
+
+- Yêu cầu: Viết 1 file plan hoàn chỉnh cho nghiệp vụ ứng viên report doanh nghiệp hoặc tin tuyển dụng lừa đảo, đa cấp.
+- Đã làm: Kiểm tra `CompanyController.cs`, `Candidate/DashboardController.cs`, `MinioStorageService.cs`; soạn plan đầy đủ 5 phần (hiện trạng, 5 trụ cột nghiệp vụ, schema mở rộng `Job_Reports` + `Report_Evidences` + `Entity_Blacklists`, kiến trúc `TrustSafetyService` + quyền `REPORT.BLACKLIST_COMPANY`, lộ trình 4 giai đoạn) tại `Docs/Trust_And_Safety_Reporting_Plan.md` và lưu artifact `trust_and_safety_reporting_plan.md`. Không sửa code sản phẩm.
+
+
+## 2026-12-10 — Triển khai Nghiệp vụ Trust & Safety (Chống lừa đảo, Đa cấp & Bảo vệ Ứng viên)
+
+- Yêu cầu: Triển khai plan `Trust_And_Safety_Reporting_Plan.md` kèm các góp ý: lưu bằng chứng MinIO qua biến môi trường, chỉ ứng viên đã apply trong 7 ngày mới được report Tin hoặc Công ty, cố định 9 case báo cáo + thêm Dashboard Báo cáo, thông số Auto-Quarantine động có phân quyền, và cảnh báo khẩn ứng viên đã apply trong 7 ngày.
+- Đã làm:
+  - Cấu hình & Core/DAL: Thêm `.env` (đưa vào `.gitignore`, load vào biến môi trường trong `Program.cs`, không ghi mật khẩu vào tài liệu/log); cập nhật `JobReport.cs` (hỗ trợ `TargetType`, `CompanyId`, `SuspectContact`, `TrustWeight`, `IsHighRisk`, `MatchedKeywords`, `ReviewedByUserId`, `ActionTaken`), thêm `ReportEvidence.cs`, `EntityBlacklist.cs`, `TrustSafetySetting.cs`, cập nhật `AppDbContext`, `IUnitOfWork`, `UnitOfWork`.
+  - DbSeeder: Thêm `EnsureTrustSafetySchemaAndSeed` (DDL idempotent + backfill `CompanyId` + seed `Trust_Safety_Settings`) và bổ sung 3 quyền vào catalog (`ANALYTICS.REPORT`, `REPORT.BLACKLIST_COMPANY`, `REPORT.SETTINGS_MANAGE`).
+  - BLL: Tạo `EvidenceMinioStorageService` (bucket cấu hình qua env var) và `TrustSafetyService` (9 case cố định, kiểm tra điều kiện 7 ngày sau apply, chống spam/ngày, chấm điểm `TrustWeight`, quét từ khóa rủi ro, Auto-Quarantine `UNDER_REVIEW`, xử lý 3 cấp độ, cảnh báo khẩn ứng viên trong 7 ngày, thống kê Dashboard, quản lý Blacklist & Settings); tích hợp kiểm tra Blacklist khi đăng ký NTD trong `AuthService.cs`.
+  - Web & Views: Tạo `ReportEvidenceController` (stream ảnh bằng chứng qua quyền), `_ReportTargetModal.cshtml` dùng chung ở `/Job/Detail` & `/Company/Detail`, `Candidate/Dashboard/MyReports`, nâng cấp `Admin/JobReport` (Master–Detail gom nhóm `Index` + `TargetDetail` + `Settings`), thêm `Admin/Blacklist`, `Admin/Dashboard/ReportAnalytics` (Chart.js) và cập nhật menu `_PortalLayout.cshtml`.
+- Kiểm tra: `dotnet build RMS.Web\RMS.Web.csproj --no-restore` đạt 0 Error(s); khởi chạy `RMS.Web` (`task-6541`) trên `https://localhost:50992` / `http://localhost:50993`, `DbSeeder` chạy thành công.
+
+
+## 2026-12-10 — Thay thế `<select>` thuần bằng `<vc:dropdown>` trên các view Trust & Safety
+
+- Yêu cầu: Sửa dropdown bị sai (đang dùng `<select>` thuần) trên trang `/Admin/JobReport`.
+- Đã làm: Chuyển sang dùng ViewComponent `<vc:dropdown>` (`DropdownViewModel`) trong `Areas/Admin/Views/JobReport/Index.cshtml`, `Areas/Admin/Views/Blacklist/Index.cshtml` và `Views/Shared/_ReportTargetModal.cshtml`.
+- Kiểm tra: Dừng daemon cũ, build lại `RMS.Web` và khởi chạy lại server.
+
+
+## 2026-12-10 — Bổ sung bộ Seeder dữ liệu mẫu Trust & Safety (Báo cáo, Bằng chứng, Blacklist, Đơn ứng tuyển 7 ngày)
+
+- Yêu cầu: Tạo dữ liệu ảo seeder xuống DB để test hệ thống, đặc biệt có dữ liệu tuyển dụng và báo cáo để test chức năng Report mới.
+- Đã làm: Thêm `EnsureTrustSafetySampleDataSeed` (idempotent theo MST `0399887766`) trong `RMS.Web/DbSeeder.cs`: tạo 2 doanh nghiệp mẫu (`APPROVED` và `UNDER_REVIEW`), 3 tin tuyển dụng mẫu, đơn `Applications` trong 2–3 ngày gần nhất cho `candidate@test.com` (đạt điều kiện 7 ngày để test gửi report ngay), 14 bản ghi `Job_Reports` trải đều 14 ngày phủ đủ 9 lý do cố định, 2 ảnh bằng chứng PNG mẫu tại `wwwroot/uploads/evidences/` gắn `Report_Evidences`, và 3 mục `Entity_Blacklists` mẫu.
+- Kiểm tra: Build `RMS.Web` và khởi chạy server để chạy `DbSeeder`.
+
+
+## 2026-12-10 — Mở rộng Sub-categories full-width & tách riêng cột Requirements trên form Tạo/Sửa tin tuyển dụng
+
+- Yêu cầu: Ở trang create tin tuyển dụng, đưa phần Ngành nghề & Chuyên môn con thành full-width, đẩy Địa điểm làm việc xuống dưới, và tách riêng Mô tả công việc với Yêu cầu ứng viên thành 2 trường độc lập cả dưới DB lẫn UI.
+- Đã làm: Thêm `Requirements` vào `Job.cs`, DDL idempotent `ALTER TABLE dbo.Jobs ADD Requirements NVARCHAR(MAX) NULL` trong `DbSeeder.cs`, `JobDTO.cs`, `JobService.cs`, `EmployerJobFormViewComponent.cs`, `Employer/JobController.cs`, `Employer/Views/Job/Edit.cshtml`; cập nhật `Views/Shared/Components/EmployerJobForm/Default.cshtml` (Sub-categories full-width 3 cột, Địa điểm làm việc xuống hàng dưới, 2 textarea riêng `JobDescription` & `Requirements`) và hiển thị `Requirements` tại `Views/Job/Detail.cshtml` & `Areas/Employer/Views/Job/Detail.cshtml`.
+- Kiểm tra: Build `RMS.Web` và khởi chạy lại server để chạy DDL `DbSeeder`.
+
+
+## 2026-12-10 — Seed dữ liệu ứng tuyển ảo cho Tổng Công ty Thương mại và Xuất nhập khẩu Viettel
+
+- Yêu cầu: Tạo dữ liệu ứng tuyển ảo cho `CÔNG TY TNHH MỘT THÀNH VIÊN TỔNG CÔNG TY THƯƠNG MẠI VÀ XUẤT NHẬP KHẨU VIETTEL`.
+- Đã làm: Thêm `EnsureViettelMockApplicationsSeed` vào `RMS.Web/DbSeeder.cs` tạo đơn `Applications` trong 1–6 ngày gần nhất cho tối đa 4 tin của Viettel từ các ứng viên mẫu (gồm cả `candidate@test.com` để đủ điều kiện 7 ngày test Report).
+- Kiểm tra: Build `RMS.Web` và khởi chạy server để chạy `DbSeeder`.
+
+
+## 2026-12-11 — Commit & Push code lên repository
+
+- Yêu cầu: Push code lên remote repository.
+- Đã làm: Kiểm tra `git status -s` (xác nhận `.env` đã được `.gitignore` loại trừ), stage toàn bộ thay đổi, tạo commit và push lên branch hiện tại.
+
+
+## 2026-12-11 — Khởi chạy lại dự án RMS.Web
+
+- Yêu cầu: Khởi chạy lại dự án sau khi background tasks dừng do server restart.
+- Đã làm: Khởi chạy lại `dotnet run --project RMS.Web\RMS.Web.csproj --no-build` và xác nhận server lắng nghe tại `https://localhost:50992` / `http://localhost:50993`.
+
+
+## 2026-12-11 — Thiết kế lại Card Tin tuyển dụng (JobCard) theo mẫu mới
+
+- Yêu cầu: Sửa lại giao diện card tin tuyển dụng bên phía website theo ảnh mẫu (badge sao cam góc logo, pill `HOT` phía trên tiêu đề, 2 pill xám lương/địa điểm, nút tim viền xanh tròn).
+- Đã làm: Cập nhật `RMS.Web/Views/Shared/Components/JobCard/Default.cshtml` (variant `compact`).
+- Kiểm tra: Dừng daemon cũ, build `RMS.Web` và khởi chạy lại server.
+
+
+## 2026-12-11 — Tách màu 2 pill Mức lương & Địa điểm trên JobCard
+
+- Yêu cầu: Làm 2 pill mức lương và địa điểm trên card tin tuyển dụng khác màu nhau để tăng độ nhận diện.
+- Đã làm: Cập nhật `RMS.Web/Views/Shared/Components/JobCard/Default.cshtml` (pill Lương dùng `bg-emerald-50 text-[#009643] font-bold`, pill Địa điểm dùng `bg-slate-100 text-slate-700`).
+- Kiểm tra: Dừng daemon cũ, build `RMS.Web` và khởi chạy lại server.
+
+
+## 2026-12-11 — Sửa lỗi xếp hạng & hết hạn sớm `00:00:00` ở Đề xuất Tin (Curation)
+
+- Yêu cầu: Sửa lỗi section Việc làm tốt nhất đưa tin mới lên đầu trong khi tin được đề xuất ưu tiên bị đẩy xuống dưới.
+- Phát hiện: 3 bản ghi `JobPlacements` (`Id` 1, 2, 3) có `EndAt = 2026-12-11 00:00:00` do date picker chỉ gửi phần ngày, nên qua nửa đêm `SubscriptionMaintenanceHostedService` tự động tắt `IsActive = 0`.
+- Đã làm: Thêm `NormalizeEndAt` trong `RMS.BLL/Services/CurationService.cs` để chuẩn hóa `EndAt` không có giờ thành `23:59:59`; cập nhật sắp xếp ưu tiên item có placement lên trước trong `RMS.Web/Controllers/HomeController.cs`; khôi phục `IsActive = 1, EndAt = 2026-12-11 23:59:59` cho 3 bản ghi bị ảnh hưởng trong DB.
+- Kiểm tra: Build `RMS.Web` và khởi chạy lại server.
+
+
+## 2026-12-11 — Giải đáp vị trí kết nối Database của dự án
+
+- Yêu cầu: Hỏi phần kết nối DB của dự án nằm ở đâu.
+- Đã làm: Kiểm tra và chỉ rõ 3 vị trí (`RMS.Web/appsettings.json`, `RMS.Web/Program.cs`, `RMS.DAL/AppDbContext.cs`), không sao chép thông tin xác thực vào log/tài liệu.
+
+
+## 2026-12-11 — Tự động gỡ nhãn trên card khi hết thời gian đề xuất
+
+- Yêu cầu: Các tin tuyển dụng khi hết thời gian đề xuất phải tự động bị gỡ nhãn trên card.
+- Phát hiện: `HomeController.cs` và `JobController.cs` đang gán sẵn `IsHot = SalaryMax >= 40000000m`, khiến tin hết hạn đề xuất (hoặc chưa từng đề xuất) vẫn hiện nhãn `HOT` và huy hiệu sao cam nếu lương >= 40 triệu.
+- Đã làm: Bỏ điều kiện tự gắn `IsHot` theo lương trong `HomeController.cs` và `JobController.cs`; `IsHot` và `BadgeText`/`BadgeColor` chỉ được lấy từ `bestPlacements`/`attrPlacements` còn hiệu lực.
+- Kiểm tra: Build `RMS.Web` và khởi chạy lại server.
+
+
+## 2026-12-11 — Nâng cấp bộ lọc chuyên nghiệp cho trang Tìm kiếm Việc làm (`/Job`)
+
+- Yêu cầu: Làm lại bộ lọc ở trang `/Job` chuyên nghiệp hơn và gắn thêm Categories & Sub-categories vào.
+- Đã làm: Mở rộng `JobFilterDto` (`SubCategoryIds`, `SortBy`) và `JobService.SearchPublicJobsAsync` (lọc đa chuyên môn, mức lương tối thiểu `SalaryMin`, sắp xếp `priority`/`newest`/`salary_desc`); cập nhật `JobController.Index`; thiết kế lại `Views/Job/Index.cshtml` với cây Accordion Ngành nghề & Chuyên môn con có ô tìm nhanh, `<vc:dropdown>` Địa điểm & Cấp bậc, pill chọn Mức lương & Hình thức, dải chip bộ lọc đang áp dụng và card clickable.
+- Kiểm tra: Build `RMS.Web` và khởi chạy lại server.
+
+
+## 2026-12-11 — Mở rộng kích thước sidebar bộ lọc trang `/Job`
+
+- Yêu cầu: Làm sidebar bộ lọc trên trang `/Job` bự hơn để các thành phần bên trong có nhiều không gian hơn.
+- Đã làm: Mở rộng container từ `max-w-7xl` lên `max-w-[1440px]` và tăng bề rộng sidebar từ `310px` lên `lg:w-[380px] xl:w-[400px]` trong `RMS.Web/Views/Job/Index.cshtml`.
+- Kiểm tra: Dừng daemon cũ, build `RMS.Web` và khởi chạy lại server.
+
+
+## 2026-12-11 — Thiết lập Docker & Docker Compose cho dự án
+
+- Yêu cầu: Set up Docker Compose cho dự án.
+- Đã làm: Tạo `.dockerignore`, `Dockerfile` (multi-stage .NET 8 SDK -> ASP.NET 8 runtime), `docker-compose.yml` (`sqlserver` + healthcheck, `rms-web` mount `wwwroot/uploads` & nạp `.env`, và `minio` dưới profile `local-storage`), cùng `.env.example` (không chứa thông tin xác thực thật).
+- Kiểm tra: `docker compose config --quiet` và `docker compose --profile local-storage config --quiet` đều hợp lệ (exit 0). Chưa chạy `docker compose up --build`.
+
+
+## 2026-12-11 — Tạo tài liệu hướng dẫn khởi chạy Docker Compose
+
+- Yêu cầu: Viết thêm file Markdown hướng dẫn khởi chạy các compose.
+- Đã làm: Tạo `Docs/DOCKER_COMPOSE_GUIDE.md` hướng dẫn cấu hình `.env`, 3 kịch bản chạy (`docker compose up -d --build`, `--profile local-storage`, rebuild riêng `rms-web`), bảng lệnh quản trị và xử lý sự cố (không ghi mật khẩu thật).
+
+
+## 2026-12-11 — Commit & Push toàn bộ mã nguồn và cấu hình Docker Compose
+
+- Yêu cầu: Push code lên remote repository.
+- Đã làm: Cho phép theo dõi `.env.example` trong `.gitignore` (giữ `.env` ngoài Git), stage toàn bộ thay đổi, commit và push lên remote.

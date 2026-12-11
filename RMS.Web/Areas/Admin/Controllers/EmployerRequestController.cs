@@ -10,10 +10,13 @@ using RMS.Core.Interfaces;
 using RMS.Web.Areas.Admin.Models;
 using RMS.Web.Helpers;
 
+using RMS.Web.Security;
+
 namespace RMS.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
     [Authorize(Roles = "ADMIN,Admin")]
+    [RequirePermission("COMPANY.VIEW")]
     public class EmployerRequestController : Controller
     {
         private readonly IUnitOfWork _unitOfWork;
@@ -122,6 +125,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("COMPANY.APPROVE")]
         public async Task<IActionResult> Approve(int id)
         {
             var company = _unitOfWork.Companies.GetById(id);
@@ -184,6 +188,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("COMPANY.APPROVE")]
         public async Task<IActionResult> Reject(int id, string rejectionReason)
         {
             var company = _unitOfWork.Companies.GetById(id);
@@ -245,6 +250,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("COMPANY.APPROVE")]
         public IActionResult BlockCompany(int id)
         {
             var company = _unitOfWork.Companies.GetById(id);
@@ -265,6 +271,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("COMPANY.APPROVE")]
         public IActionResult UnblockCompany(int id)
         {
             var company = _unitOfWork.Companies.GetById(id);
@@ -333,6 +340,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("COMPANY.APPROVE")]
         public async Task<IActionResult> BulkApprove(List<int> ids)
         {
             if (ids == null || !ids.Any())

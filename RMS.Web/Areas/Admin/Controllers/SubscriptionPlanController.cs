@@ -3,10 +3,13 @@ using Microsoft.AspNetCore.Mvc;
 using RMS.BLL.DTOs;
 using RMS.BLL.Services;
 
+using RMS.Web.Security;
+
 namespace RMS.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
     [Authorize(Roles = "ADMIN,Admin")]
+    [RequirePermission("PLAN.MANAGE")]
     public class SubscriptionPlanController : Controller
     {
         private readonly ISubscriptionService _subscriptionService;

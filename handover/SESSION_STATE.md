@@ -4,7 +4,7 @@ Cập nhật: 2026-12-10, Asia/Bangkok.
 
 ## Mục tiêu / trạng thái
 
-Đã hoàn thành toàn bộ các thay đổi (Admin Dashboard phân tách 4 trang + Category/Sub-category Analytics + Checkbox Comparison, Master–Detail & Clickable Card trên 3 Area, Curation & Subscription, Category & Sub-category CRUD, Pagination, và DbSeeder dữ liệu test 30 ngày) và thực hiện commit/push lên `origin/main` (loại trừ `RMS.Web/appsettings.json` để không đẩy secrets lên Git).
+Đã hoàn tất Staff RBAC (Phases 1–4), Trust & Safety (Báo cáo vi phạm, Auto-Quarantine động, Blacklist, MinIO qua `.env`, Dashboard Báo cáo, Candidate MyReports), JobCard mới, bộ lọc `/Job` nâng cấp, tách `Jobs.Requirements`, và Docker Compose (`Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.env.example`, `Docs/DOCKER_COMPOSE_GUIDE.md`). Đang commit và push toàn bộ thay đổi lên remote (`.env` được giữ ngoài Git qua `.gitignore`). `RMS.Web` (`task-6944`) đang chạy tại `https://localhost:50992`.
 
 ## Yêu cầu và ràng buộc đang giữ
 

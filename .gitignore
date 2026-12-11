@@ -1,5 +1,8 @@
 # .gitignore
 # Ignore sensitive config files
+.env
+.env.*
+!.env.example
 RMS.Web/secrets.config
 RMS.Web/connections.config
 Desgin

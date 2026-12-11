@@ -6,10 +6,13 @@ using RMS.Core.Entities;
 using RMS.Core.Interfaces;
 using RMS.Web.Helpers;
 
+using RMS.Web.Security;
+
 namespace RMS.Web.Areas.Admin.Controllers
 {
     [Area("Admin")]
     [Authorize(Roles = "ADMIN,Admin")]
+    [RequirePermission("JOB.VIEW")]
     public class JobApprovalController : Controller
     {
         private readonly IUnitOfWork _unitOfWork;
@@ -73,6 +76,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("JOB.MODERATE")]
         public IActionResult CloseJob(int id)
         {
             var job = _unitOfWork.Jobs.GetById(id);
@@ -93,6 +97,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("JOB.MODERATE")]
         public IActionResult BlockJob(int id)
         {
             var job = _unitOfWork.Jobs.GetById(id);
@@ -113,6 +118,7 @@ namespace RMS.Web.Areas.Admin.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequirePermission("JOB.MODERATE")]
         public IActionResult ReopenJob(int id)
         {
             var job = _unitOfWork.Jobs.GetById(id);

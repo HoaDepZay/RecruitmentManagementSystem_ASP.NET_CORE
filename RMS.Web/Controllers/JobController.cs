@@ -19,49 +19,77 @@ namespace RMS.Web.Controllers
         private readonly IJobService _jobService;
         private readonly IApplicationService _applicationService;
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ITrustSafetyService _trustSafetyService;
 
-        public JobController(IJobService jobService, IApplicationService applicationService, IUnitOfWork unitOfWork)
+        public JobController(
+            IJobService jobService,
+            IApplicationService applicationService,
+            IUnitOfWork unitOfWork,
+            ITrustSafetyService trustSafetyService)
         {
             _jobService = jobService;
             _applicationService = applicationService;
             _unitOfWork = unitOfWork;
+            _trustSafetyService = trustSafetyService;
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string q = "", int? categoryId = null, int? subCategoryId = null, int? locationId = null, int? levelId = null, string jobType = null, int page = 1)
+        public async Task<IActionResult> Index(
+            string q = "",
+            int? categoryId = null,
+            int? subCategoryId = null,
+            List<int> subCategoryIds = null,
+            int? locationId = null,
+            int? levelId = null,
+            string jobType = null,
+            decimal? salaryMin = null,
+            string sortBy = "priority",
+            int page = 1)
         {
+            var selectedSubIds = new List<int>();
+            if (subCategoryIds != null && subCategoryIds.Any())
+                selectedSubIds.AddRange(subCategoryIds.Distinct());
+            if (subCategoryId.HasValue && !selectedSubIds.Contains(subCategoryId.Value))
+                selectedSubIds.Add(subCategoryId.Value);
+
             var filter = new JobFilterDto
             {
                 Keyword = q,
                 CategoryId = categoryId,
                 SubCategoryId = subCategoryId,
+                SubCategoryIds = selectedSubIds,
                 LocationId = locationId,
                 LevelId = levelId,
                 JobType = jobType,
+                SalaryMin = salaryMin,
+                SortBy = sortBy ?? "priority",
                 Page = page,
                 PageSize = 12
             };
 
             var jobs = await _jobService.SearchPublicJobsAsync(filter);
 
-            var allCategories = _unitOfWork.Categories.GetAll().ToList();
-            var subQuery = _unitOfWork.SubCategories.GetAll().AsEnumerable();
-            if (categoryId.HasValue)
-            {
-                subQuery = subQuery.Where(s => s.CategoryId == categoryId.Value);
-            }
+            var allCategories = _unitOfWork.Categories.GetAll().OrderBy(c => c.Name).ToList();
+            var allSubCategories = _unitOfWork.SubCategories.GetAll()
+                .OrderBy(s => s.CategoryId)
+                .ThenBy(s => s.Name)
+                .ToList();
 
             ViewBag.Categories = allCategories;
-            ViewBag.SubCategories = subQuery.OrderBy(s => s.CategoryId).ThenBy(s => s.Name).ToList();
+            ViewBag.SubCategories = allSubCategories;
             ViewBag.Locations = _unitOfWork.Locations.GetAll().ToList();
             ViewBag.Levels = _unitOfWork.Levels.GetAll().ToList();
 
             ViewBag.Keyword = q;
             ViewBag.SelectedCategory = categoryId;
             ViewBag.SelectedSubCategory = subCategoryId;
+            ViewBag.SelectedSubCategoryIds = selectedSubIds;
             ViewBag.SelectedLocation = locationId;
             ViewBag.SelectedLevel = levelId;
             ViewBag.SelectedJobType = jobType;
+            ViewBag.SelectedSalaryMin = salaryMin;
+            ViewBag.SelectedSortBy = filter.SortBy;
+            ViewBag.TotalCount = filter.TotalCount;
             ViewBag.Pagination = new PaginationViewModel
             {
                 CurrentPage = page < 1 ? 1 : page,
@@ -110,6 +138,9 @@ namespace RMS.Web.Controllers
                 .ToList();
 
             var relatedJobs = BuildRelatedJobs(job, locations, savedJobIds);
+
+            ViewBag.ReportEligibility = await _trustSafetyService.CheckReportEligibilityAsync(candidateUserId, "JOB", id);
+            ViewBag.ReportReasons = _trustSafetyService.GetReasonCatalog();
 
             var vm = new JobDetailPageViewModel
             {
@@ -192,7 +223,7 @@ namespace RMS.Web.Controllers
                     LevelName = j.LevelId.HasValue && levels.ContainsKey(j.LevelId.Value) ? levels[j.LevelId.Value] : null,
                     Deadline = j.Deadline,
                     IsSaved = savedJobIds.Contains(j.Id),
-                    IsHot = !j.IsSalaryAgreement && j.SalaryMax.HasValue && j.SalaryMax.Value >= 40000000m,
+                    IsHot = false,
                     Variant = "compact"
                 };
             }).ToList();
@@ -248,53 +279,52 @@ namespace RMS.Web.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Report(int jobId, string reason, string description, string reporterEmail, string reporterName)
+        public async Task<IActionResult> Report(int jobId, string reason, string description, string? suspectContact, List<Microsoft.AspNetCore.Http.IFormFile>? evidenceFiles)
         {
-            var job = _unitOfWork.Jobs.GetById(jobId);
-            if (job == null || job.IsDeleted)
+            var userId = GetCurrentUserId();
+            if (!userId.HasValue)
             {
+                var msg = "Vui lòng đăng nhập tài khoản Ứng viên (đã ứng tuyển trong 7 ngày gần nhất) để gửi báo cáo.";
                 if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
-                {
-                    return Json(new { success = false, message = "Bài đăng tuyển dụng không tồn tại hoặc đã bị xóa." });
-                }
-                TempData["Error"] = "Bài đăng tuyển dụng không tồn tại hoặc đã bị xóa.";
-                return RedirectToAction(nameof(Index));
+                    return Json(new { success = false, message = msg });
+                TempData["Error"] = msg;
+                return RedirectToAction(nameof(Detail), new { id = jobId });
             }
 
-            var userId = GetCurrentUserId();
-            var user = userId.HasValue ? _unitOfWork.Users.GetById(userId.Value) : null;
-
-            var email = !string.IsNullOrWhiteSpace(reporterEmail)
-                ? reporterEmail.Trim()
-                : (user?.Email ?? "anonymous@rms.local");
-
-            var name = !string.IsNullOrWhiteSpace(reporterName)
-                ? reporterName.Trim()
-                : (User.Identity.IsAuthenticated ? User.Identity.Name : "Ẩn danh");
-
-            var report = new RMS.Core.Entities.JobReport
+            var inputs = new List<EvidenceUploadInput>();
+            if (evidenceFiles != null)
             {
-                JobId = jobId,
-                ReporterUserId = userId,
-                ReporterEmail = email,
-                ReporterName = name,
-                Reason = string.IsNullOrWhiteSpace(reason) ? "OTHER" : reason.Trim().ToUpper(),
-                Description = string.IsNullOrWhiteSpace(description) ? "Người dùng báo cáo vi phạm" : description.Trim(),
-                Status = "PENDING",
-                CreatedAt = DateTime.Now
-            };
+                foreach (var file in evidenceFiles.Take(5))
+                {
+                    if (file != null && file.Length > 0)
+                    {
+                        inputs.Add(new EvidenceUploadInput
+                        {
+                            Stream = file.OpenReadStream(),
+                            FileName = file.FileName,
+                            ContentType = file.ContentType,
+                            Length = file.Length
+                        });
+                    }
+                }
+            }
 
-            _unitOfWork.JobReports.Add(report);
-            _unitOfWork.Complete();
-
-            var message = "Cảm ơn bạn đã gửi phản ánh! Ban Quản trị RMS sẽ xem xét và xử lý trong thời gian sớm nhất.";
+            var (success, message, _) = await _trustSafetyService.SubmitReportAsync(userId.Value, new SubmitReportRequestDto
+            {
+                TargetType = "JOB",
+                TargetId = jobId,
+                Reason = reason,
+                Description = description,
+                SuspectContact = suspectContact,
+                EvidenceFiles = inputs
+            });
 
             if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
             {
-                return Json(new { success = true, message = message });
+                return Json(new { success, message });
             }
 
-            TempData["Success"] = message;
+            TempData[success ? "Success" : "Error"] = message;
             return RedirectToAction(nameof(Detail), new { id = jobId });
         }
 
