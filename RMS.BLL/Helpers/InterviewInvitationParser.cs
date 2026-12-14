@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace RMS.BLL.Helpers
 {
@@ -10,6 +11,20 @@ namespace RMS.BLL.Helpers
             const string locationSeparator = " tại ";
             const string noteSeparator = ". Ghi chú: ";
             const string unavailable = "Chưa được cung cấp";
+
+            // Định dạng nhiều dòng do DbSeeder tạo ra
+            if (invitation != null && invitation.StartsWith("Thời gian:", StringComparison.OrdinalIgnoreCase))
+            {
+                var fields = invitation.Split('\n')
+                    .Select(line => line.Split(':', 2))
+                    .Where(parts => parts.Length == 2)
+                    .ToDictionary(parts => parts[0].Trim(), parts => parts[1].Trim());
+
+                string Get(string key) => fields.TryGetValue(key, out var value) ? value : unavailable;
+
+                return (Get("Hình thức"), Get("Thời gian").Replace(" lúc ", " "),
+                        Get("Địa điểm"), Get("Ghi chú"));
+            }
 
             if (string.IsNullOrWhiteSpace(invitation)
                 || !invitation.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
